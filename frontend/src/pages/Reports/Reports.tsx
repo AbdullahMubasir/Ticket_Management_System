@@ -6,6 +6,7 @@ import TicketDetailModal from "../../components/common/TicketDetailModal/TicketD
 import { FiDownload } from "react-icons/fi";
 import { useAppDispatch, useAppSelector, useAuth } from "../../hooks/useAuth";
 import { companyService } from "../../services/companyService";
+import MultiSelect from "../../components/common/MultiSelect/MultiSelect";
 import "./Reports.css";
 import { Company } from "@/types/company";
 import { FiArrowUp, FiArrowDown } from "react-icons/fi";
@@ -34,30 +35,34 @@ const Reports: React.FC = () => {
     limit: 10,
     totalItems: 0,
   });
-  const [filters, setFilters] = useState({
-    status: "",
+  interface ReportFilters {
+    status: string[];
+    priority: string[];
+    ticketType: string;
+    ticketId: string;
+    customerName: string;
+    companyName: string[];
+    projectName: string;
+    assignedTo: string[];
+    search: string;
+    fromDate: string;
+    toDate: string;
+    sortOrder: "ASC" | "DESC";
+  }
 
-    priority: "",
-
+  const [filters, setFilters] = useState<ReportFilters>({
+    status: [],
+    priority: [],
     ticketType: "",
-
     ticketId: "",
-
     customerName: "",
-
-    companyName: "",
-
+    companyName: [],
     projectName: "",
-
-    assignedTo: "",
-
+    assignedTo: [],
     search: "",
-
     fromDate: "",
-
     toDate: "",
-
-    sortOrder: "DESC" as "ASC" | "DESC",
+    sortOrder: "DESC",
   });
 
   const [debouncedTicketId, setDebouncedTicketId] = useState("");
@@ -66,14 +71,9 @@ const Reports: React.FC = () => {
 
   const isSuperAdmin = user?.role === "SuperAdmin";
 
-  const dispatch =
-    useAppDispatch();
+  const dispatch = useAppDispatch();
 
-  const {
-    companyUsers,
-  } = useAppSelector(
-    (state) => state.users
-  );
+  const { companyUsers } = useAppSelector((state) => state.users);
 
   const [companies, setCompanies] = useState<Company[]>([]);
 
@@ -84,89 +84,60 @@ const Reports: React.FC = () => {
     setSelectedTicketId(ticketId);
   };
 
+  const loadTickets = async () => {
+    await fetchTickets({
+      page: localPagination.page,
+      limit: localPagination.limit,
+
+      status: filters.status.length > 0 ? filters.status : undefined,
+      priority: filters.priority.length > 0 ? filters.priority : undefined,
+
+      ticketType: filters.ticketType || undefined,
+
+      ticketId:
+        debouncedTicketId.trim() !== "" ? Number(debouncedTicketId) : undefined,
+
+      customerName: filters.customerName || undefined,
+
+      companyName:
+        filters.companyName.length > 0 ? filters.companyName : undefined,
+
+      assignedTo:
+        filters.assignedTo.length > 0
+          ? filters.assignedTo.map(Number)
+          : undefined,
+
+      fromDate: filters.fromDate || undefined,
+      toDate: filters.toDate || undefined,
+
+      sortBy: "ticket_id",
+      sortOrder: filters.sortOrder,
+    });
+  };
+
   // Fetch tickets on mount or when pagination/filters change
   useEffect(() => {
-    const loadTickets = async () => {
-      try {
-        await fetchTickets({
-          page: localPagination.page,
-
-          limit: localPagination.limit,
-
-          status: filters.status || undefined,
-
-          priority: filters.priority || undefined,
-
-          ticketId:
-            debouncedTicketId.trim() !== ""
-              ? Number(debouncedTicketId)
-              : undefined,
-
-          customerName: filters.customerName || undefined,
-
-          companyName: filters.companyName || undefined,
-
-          assignedTo:
-            filters.assignedTo
-              ? Number(filters.assignedTo)
-              : undefined,
-
-          fromDate:
-            filters.fromDate || undefined,
-
-          toDate:
-            filters.toDate || undefined,
-
-          sortBy: "ticket_id",
-
-          sortOrder: filters.sortOrder,
-        });
-      } catch (err) {
-        console.error("Failed to fetch tickets:", err);
-      }
-    };
-
     loadTickets();
   }, [
-
     localPagination.page,
-
     localPagination.limit,
-
     filters.status,
-
     filters.priority,
-
+    filters.ticketType,
     filters.customerName,
-
     filters.companyName,
-
     filters.assignedTo,
-
     filters.sortOrder,
-
     debouncedTicketId,
-
     filters.fromDate,
-
     filters.toDate,
-
-    fetchTickets,
   ]);
 
   useEffect(() => {
-
     if (isSuperAdmin) {
-
-      dispatch(
-        fetchCompanyUsers()
-      );
+      dispatch(fetchCompanyUsers());
     }
-
-  }, [
-    dispatch,
-    isSuperAdmin,
-  ]);
+  }, [dispatch, isSuperAdmin]);
 
   // Update pagination from Redux
   useEffect(() => {
@@ -204,14 +175,30 @@ const Reports: React.FC = () => {
   const handleFilterChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>,
   ) => {
-    const { name, value } = e.target;
+    const target = e.target as HTMLSelectElement;
+
+    const value = target.multiple
+      ? Array.from(target.selectedOptions).map((option) => option.value)
+      : target.value;
+
     setFilters((prev) => ({
       ...prev,
-      [name]: value,
+      [target.name]: value,
     }));
     setLocalPagination((prev) => ({
       ...prev,
       page: 1, // Reset to first page when filtering
+    }));
+  };
+
+  const handleMultiSelectChange = (name: string, values: string[]) => {
+    setFilters((prev) => ({
+      ...prev,
+      [name]: values,
+    }));
+    setLocalPagination((prev) => ({
+      ...prev,
+      page: 1,
     }));
   };
 
@@ -259,8 +246,8 @@ const Reports: React.FC = () => {
         projectName: filters.projectName || undefined,
 
         assignedTo:
-          filters.assignedTo
-            ? Number(filters.assignedTo)
+          filters.assignedTo.length > 0
+            ? filters.assignedTo.map((id) => Number(id))
             : undefined,
 
         search: filters.search || undefined,
@@ -284,8 +271,9 @@ const Reports: React.FC = () => {
 
       link.href = url;
 
-      link.download = `tickets_report_${new Date().toISOString().split("T")[0]
-        }.xlsx`;
+      link.download = `tickets_report_${
+        new Date().toISOString().split("T")[0]
+      }.xlsx`;
 
       document.body.appendChild(link);
 
@@ -392,7 +380,7 @@ const Reports: React.FC = () => {
             />
           </div>
         </div>
-{/* 
+        {/* 
         {isSuperAdmin && (
           <div className="filter-group">
             <label htmlFor="customerName">Customer Name</label>
@@ -412,103 +400,90 @@ const Reports: React.FC = () => {
         {isSuperAdmin && (
           <div className="filter-group">
             <label htmlFor="companyName">Company Name</label>
-
-            <select
+            <MultiSelect
               id="companyName"
               name="companyName"
-              value={filters.companyName}
-              onChange={handleFilterChange}
-              className="filter-select"
-            >
-              <option value="">All Companies</option>
-
-              {companies.map((company) => (
-                <option value={company.companyName}>
-                  {company.companyName}
-                </option>
-              ))}
-            </select>
+              options={companies.map((company) => ({
+                value: company.companyName,
+                label: company.companyName,
+              }))}
+              selectedValues={filters.companyName}
+              placeholder="Select company"
+              onChange={handleMultiSelectChange}
+            />
           </div>
         )}
 
-        {
-          isSuperAdmin && (
-
-            <div className="filter-group">
-
-              <label htmlFor="assignedTo">
-                Assigned To
-              </label>
-
-              <select
-                id="assignedTo"
-                name="assignedTo"
-                value={filters.assignedTo}
-                onChange={handleFilterChange}
-                className="filter-select"
-              >
-
-                <option value="">
-                  All Employees
-                </option>
-
-                {
-                  companyUsers.map((user) => (
-
-                    <option
-                      key={user.userId}
-                      value={user.userId}
-                    >
-                      {user.name}
-                    </option>
-                  ))
-                }
-
-              </select>
-
-            </div>
-          )
-        }
+        {isSuperAdmin && (
+          <div className="filter-group">
+            <label htmlFor="assignedTo">Assigned To</label>
+            <MultiSelect
+              id="assignedTo"
+              name="assignedTo"
+              options={companyUsers.map((user) => ({
+                value: String(user.userId),
+                label: user.name,
+              }))}
+              selectedValues={filters.assignedTo}
+              placeholder="Select assignees"
+              onChange={handleMultiSelectChange}
+            />
+          </div>
+        )}
 
         <div className="filter-group">
           <label htmlFor="status">Status</label>
-          <select
+          <MultiSelect
             id="status"
             name="status"
-            value={filters.status}
-            onChange={handleFilterChange}
-            className="filter-select"
-          >
-            <option value="">All Status</option>
-            <option value="Open">Open</option>
-            <option value="InProgress">In Progress</option>
-            <option value="OnHold">On Hold</option>
-            <option value="Closed">Closed</option>
-          </select>
+            options={[
+              { value: "Open", label: "Open" },
+              { value: "InProgress", label: "In Progress" },
+              { value: "OnHold", label: "On Hold" },
+              { value: "Closed", label: "Closed" },
+            ]}
+            selectedValues={filters.status}
+            placeholder="Select status"
+            onChange={handleMultiSelectChange}
+          />
         </div>
 
         <div className="filter-group">
           <label htmlFor="priority">Priority</label>
-          <select
+          <MultiSelect
             id="priority"
             name="priority"
-            value={filters.priority}
-            onChange={handleFilterChange}
-            className="filter-select"
-          >
-            <option value="">All Priority</option>
-            <option value="Low">Low</option>
-            <option value="Medium">Medium</option>
-            <option value="High">High</option>
-            <option value="Critical">Critical</option>
-          </select>
+            options={[
+              { value: "Low", label: "Low" },
+              { value: "Medium", label: "Medium" },
+              { value: "High", label: "High" },
+              { value: "Critical", label: "Critical" },
+            ]}
+            selectedValues={filters.priority}
+            placeholder="Select priority"
+            onChange={handleMultiSelectChange}
+          />
         </div>
+        <div className="filter-group">
+  <select
+    className="ticket-type-select"
+    value={filters.ticketType}
+    onChange={(e) =>
+      setFilters((prev) => ({
+        ...prev,
+        ticketType: e.target.value,
+      }))
+    }
+  >
+    <option value="">All Ticket Types</option>
+    <option value="Support">Support</option>
+    <option value="Project">Project</option>
+    <option value="Requirement">Requirement</option>
+  </select>
+</div>
 
         <div className="filter-group">
-
-          <label htmlFor="fromDate">
-            From Date
-          </label>
+          <label htmlFor="fromDate">From Date</label>
 
           <input
             type="date"
@@ -521,10 +496,7 @@ const Reports: React.FC = () => {
         </div>
 
         <div className="filter-group">
-
-          <label htmlFor="toDate">
-            To Date
-          </label>
+          <label htmlFor="toDate">To Date</label>
 
           <input
             type="date"
@@ -539,14 +511,14 @@ const Reports: React.FC = () => {
         <button
           onClick={() => {
             setFilters({
-              status: "",
-              priority: "",
+              status: [],
+              priority: [],
               ticketType: "",
               ticketId: "",
               customerName: "",
-              companyName: "",
+              companyName: [],
               projectName: "",
-              assignedTo: "",
+              assignedTo: [],
               search: "",
               fromDate: "",
               toDate: "",
@@ -570,48 +542,33 @@ const Reports: React.FC = () => {
 
       {/* ERROR STATE */}
 
-      {
-        !loading &&
-        error &&
-        debouncedTicketId.trim() !== "" && (
-
-          <div
-            className="
+      {!loading && error && debouncedTicketId.trim() !== "" && (
+        <div
+          className="
         error-container
       "
-          >
-
-            <div
-              className="
+        >
+          <div
+            className="
           error-alert
         "
-            >
-
-              <div
-                className="
+          >
+            <div
+              className="
             error-icon
           "
-              >
-                ⚠️
-              </div>
-
-              <div>
-
-                <h3>
-                  Failed to Load Tickets
-                </h3>
-
-                <p>
-                  {error}
-                </p>
-
-              </div>
-
+            >
+              ⚠️
             </div>
 
+            <div>
+              <h3>Failed to Load Tickets</h3>
+
+              <p>{error}</p>
+            </div>
           </div>
-        )
-      }
+        </div>
+      )}
 
       {/* Empty State */}
       {!loading && !error && tickets.length === 0 && (
@@ -666,9 +623,11 @@ const Reports: React.FC = () => {
                   <th className="sortable">Title</th>
                   <th className="sortable">Status</th>
                   <th className="sortable">Priority</th>
+                  <th>Company</th>
                   <th>Type</th>
                   <th>Project</th>
                   <th>Assigned To</th>
+                  <th>Due Date</th>
                   <th className="sortable">Created</th>
                 </tr>
               </thead>
@@ -695,9 +654,15 @@ const Reports: React.FC = () => {
                         {ticket.priority}
                       </span>
                     </td>
+                    <td>{ticket.companyName || "-"}</td>
                     <td>{ticket.ticketType}</td>
                     <td>{ticket.projectName || "-"}</td>
                     <td>{ticket.assignedToName || "-"}</td>
+                    <td>
+                      {ticket.dueDate
+                        ? new Date(ticket.dueDate).toLocaleDateString()
+                        : "-"}
+                    </td>
                     <td className="date">
                       {new Date(ticket.createdAt).toLocaleDateString()}
                     </td>
@@ -712,34 +677,13 @@ const Reports: React.FC = () => {
             <div className="pagination-info">
               <span>
                 Showing{" "}
-
-                {
-                  tickets.length > 0
-
-                    ? (
-                      (localPagination.page - 1) *
-                      localPagination.limit
-                    ) + 1
-
-                    : 0
-                }
-
-                {" "}to{" "}
-
-                {
-                  (
-                    (localPagination.page - 1) *
-                    localPagination.limit
-                  ) + tickets.length
-                }
-
-                {" "}of{" "}
-
-                {
-                  localPagination.totalItems
-                }
-
-                {" "}tickets
+                {tickets.length > 0
+                  ? (localPagination.page - 1) * localPagination.limit + 1
+                  : 0}{" "}
+                to{" "}
+                {(localPagination.page - 1) * localPagination.limit +
+                  tickets.length}{" "}
+                of {localPagination.totalItems} tickets
               </span>
 
               <div className="limit-selector">
@@ -812,7 +756,10 @@ const Reports: React.FC = () => {
       {selectedTicketId && (
         <TicketDetailModal
           ticketId={selectedTicketId}
-          onClose={() => setSelectedTicketId(null)}
+          onClose={async () => {
+            setSelectedTicketId(null);
+            await loadTickets();
+          }}
         />
       )}
     </div>

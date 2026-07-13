@@ -11,7 +11,7 @@ interface RequestOptions
 
   params?: Record<
     string,
-    string | number
+    string | number | Array<string | number>
   >;
 
   responseType?:
@@ -121,23 +121,20 @@ class ApiClient {
       `${this.baseURL}${endpoint}`;
 
     if (params) {
+      const queryEntries: Array<[string, string]> = [];
+
+      Object.entries(params).forEach(([key, value]) => {
+        if (Array.isArray(value)) {
+          value.forEach((item) => {
+            queryEntries.push([key, String(item)]);
+          });
+        } else {
+          queryEntries.push([key, String(value)]);
+        }
+      });
 
       const queryString =
-        new URLSearchParams(
-
-          Object.entries(
-            params
-          ).map(
-            ([key, value]) => [
-
-              key,
-
-              String(
-                value
-              ),
-            ]
-          )
-        ).toString();
+        new URLSearchParams(queryEntries).toString();
 
       url =
         `${url}?${queryString}`;
@@ -274,7 +271,7 @@ class ApiClient {
 
     params?: Record<
       string,
-      string | number
+      string | number | Array<string | number>
     >,
 
     responseType:

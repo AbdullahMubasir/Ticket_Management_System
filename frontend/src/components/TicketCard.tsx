@@ -15,6 +15,7 @@ const statusToBadgeVariant: Record<TicketStatus, 'success' | 'warning' | 'danger
   InProgress: 'warning',
   OnHold: 'warning',
   Closed: 'neutral',
+  Invoice: 'success',
 };
 
 const priorityToBadgeVariant: Record<string, 'success' | 'warning' | 'danger' | 'info' | 'neutral'> = {

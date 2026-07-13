@@ -26,12 +26,14 @@ export const useTicket = () => {
     async (params?: {
       page?: number;
       limit?: number;
-      status?: string;
-      priority?: string;
+      status?: string | string[];
+      priority?: string | string[];
+      ticketType?: string;
       search?: string;
       ticketId?: number;
-      companyName?: string;
-      assignedTo?: number;
+      companyName?: string | string[];
+      projectName?: string;
+      assignedTo?: number | number[];
       customerName?: string;
       fromDate?: string;
       toDate?: string;

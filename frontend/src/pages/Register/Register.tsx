@@ -23,6 +23,7 @@ const Register: React.FC = () => {
     password: "",
     confirmPassword: "",
     companyName: "",
+    companyEmails: "",
     designation: "",
     empId: "",
   });
@@ -33,6 +34,7 @@ const Register: React.FC = () => {
     password?: string;
     confirmPassword?: string;
     companyName?: string;
+    companyEmails?: string;
     designation?: string;
     empId?: string;
   }>({});
@@ -104,6 +106,7 @@ const Register: React.FC = () => {
       password?: string;
       confirmPassword?: string;
       companyName?: string;
+      companyEmails?: string;
       designation?: string;
       empId?: string;
     } = {};
@@ -118,6 +121,19 @@ const Register: React.FC = () => {
       newErrors.email = "Email is required";
     } else if (!validateEmail(formData.email)) {
       newErrors.email = "Email is invalid";
+    }
+
+    if (formData.companyEmails.trim()) {
+      const emails = formData.companyEmails
+        .split(',')
+        .map((email) => email.trim())
+        .filter(Boolean);
+
+      const invalidEmail = emails.find((email) => !validateEmail(email));
+      if (invalidEmail) {
+        newErrors.companyEmails =
+          "Please enter valid email addresses separated by commas.";
+      }
     }
 
     if (!formData.password) {
@@ -157,11 +173,17 @@ const Register: React.FC = () => {
     setIsSubmitting(true);
 
     try {
+      const companyEmails = formData.companyEmails
+        .split(',')
+        .map((email) => email.trim())
+        .filter(Boolean);
+
       await registerAction({
         name: formData.name,
         email: formData.email,
         password: formData.password,
         companyName: formData.companyName || undefined,
+        companyEmails: companyEmails.length > 0 ? companyEmails : undefined,
         designation: formData.designation || undefined,
         empId: formData.empId || undefined,
       });
@@ -439,6 +461,36 @@ const Register: React.FC = () => {
       focus:ring-blue-100
     "
                   />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-semibold text-gray-800 mb-2">
+                    Company Email(s)
+                  </label>
+
+                  <input
+                    type="text"
+                    name="companyEmails"
+                    value={formData.companyEmails}
+                    onChange={handleChange}
+                    placeholder="Enter one or more emails, separated by commas"
+                    className={`w-full h-14 px-4 rounded-2xl border text-sm outline-none transition-all
+                    ${
+                      errors.companyEmails
+                        ? "border-red-500"
+                        : "border-gray-300 focus:border-blue-500 focus:ring-4 focus:ring-blue-100"
+                    }`}
+                  />
+
+                  <p className="text-xs text-gray-500 mt-2">
+                    Enter multiple company emails separated by commas.
+                  </p>
+
+                  {errors.companyEmails && (
+                    <p className="text-red-500 text-sm mt-2">
+                      {errors.companyEmails}
+                    </p>
+                  )}
                 </div>
 
                 {/* DESIGNATION */}

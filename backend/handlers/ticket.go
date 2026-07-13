@@ -25,6 +25,102 @@ func NewTicketHandler(ticketService *services.TicketService) *TicketHandler {
 	}
 }
 
+func parseStringQueryArray(c *gin.Context, key string) []string {
+	rawValues := c.QueryArray(key)
+	parsed := []string{}
+	for _, value := range rawValues {
+		for _, part := range strings.Split(value, ",") {
+			if trimmed := strings.TrimSpace(part); trimmed != "" {
+				parsed = append(parsed, trimmed)
+			}
+		}
+	}
+	return parsed
+}
+
+func parseIntQueryArray(c *gin.Context, key string) []int {
+	rawValues := c.QueryArray(key)
+	parsed := []int{}
+	for _, value := range rawValues {
+		for _, part := range strings.Split(value, ",") {
+			if trimmed := strings.TrimSpace(part); trimmed != "" {
+				if id, err := strconv.Atoi(trimmed); err == nil {
+					parsed = append(parsed, id)
+				}
+			}
+		}
+	}
+	return parsed
+}
+
+func (h *TicketHandler) GetTicketHistory(
+	c *gin.Context,
+) {
+
+	// =====================================
+	// GET TICKET ID
+	// =====================================
+
+	ticketID, err :=
+		strconv.Atoi(
+			c.Param("ticketID"),
+		)
+
+	if err != nil {
+
+		c.JSON(
+			http.StatusBadRequest,
+			models.ErrorResponse{
+				Success: false,
+				Error: models.Error{
+					Code:    "INVALID_TICKET_ID",
+					Message: "Invalid ticket ID",
+				},
+			},
+		)
+
+		return
+	}
+
+	// =====================================
+	// GET HISTORY
+	// =====================================
+
+	history, err :=
+		h.ticketService.GetTicketHistory(
+			database.DB,
+			ticketID,
+		)
+
+	if err != nil {
+
+		c.JSON(
+			http.StatusInternalServerError,
+			models.ErrorResponse{
+				Success: false,
+				Error: models.Error{
+					Code:    "INTERNAL_ERROR",
+					Message: err.Error(),
+				},
+			},
+		)
+
+		return
+	}
+
+	// =====================================
+	// SUCCESS RESPONSE
+	// =====================================
+
+	c.JSON(
+		http.StatusOK,
+		models.SuccessResponse{
+			Success: true,
+			Data:    history,
+		},
+	)
+}
+
 // GetTickets godoc
 // @Summary Get all tickets
 // @Description Retrieve paginated list of tickets
@@ -116,13 +212,13 @@ func (h *TicketHandler) GetTickets(c *gin.Context) {
 	// =====================================
 
 	status :=
-		c.Query("status")
+		parseStringQueryArray(c, "status")
 
 	ticketType :=
 		c.Query("ticketType")
 
 	priority :=
-		c.Query("priority")
+		parseStringQueryArray(c, "priority")
 
 	search :=
 		c.Query("search")
@@ -134,15 +230,10 @@ func (h *TicketHandler) GetTickets(c *gin.Context) {
 		c.Query("projectName")
 
 	companyName :=
-		c.Query("companyName")
+		parseStringQueryArray(c, "companyName")
 
-	assignedTo, _ :=
-		strconv.Atoi(
-			c.DefaultQuery(
-				"assignedTo",
-				"0",
-			),
-		)
+	assignedTo :=
+		parseIntQueryArray(c, "assignedTo")
 
 	fromDate :=
 		c.Query("fromDate")
@@ -363,13 +454,13 @@ func (h *TicketHandler) ExportTickets(c *gin.Context) {
 	// =====================================
 
 	status :=
-		c.Query("status")
+		parseStringQueryArray(c, "status")
 
 	ticketType :=
 		c.Query("ticketType")
 
 	priority :=
-		c.Query("priority")
+		parseStringQueryArray(c, "priority")
 
 	search :=
 		c.Query("search")
@@ -381,15 +472,10 @@ func (h *TicketHandler) ExportTickets(c *gin.Context) {
 		c.Query("projectName")
 
 	companyName :=
-		c.Query("companyName")
+		parseStringQueryArray(c, "companyName")
 
-	assignedTo, _ :=
-		strconv.Atoi(
-			c.DefaultQuery(
-				"assignedTo",
-				"0",
-			),
-		)
+	assignedTo :=
+		parseIntQueryArray(c, "assignedTo")
 	fromDate :=
 		c.Query("fromDate")
 
@@ -1332,10 +1418,21 @@ func (h *TicketHandler) GetComments(
 		return
 	}
 
+	// =====================================
+	// COMMENT TYPE
+	// Default = Client
+	// =====================================
+
+	commentType := c.DefaultQuery(
+		"type",
+		"Client",
+	)
+
 	comments, err :=
 		h.ticketService.GetComments(
 			database.DB,
 			ticketID,
+			commentType,
 		)
 
 	if err != nil {
@@ -1692,4 +1789,146 @@ func (h *TicketHandler) GetSLAMetrics(
 			Data: metrics,
 		},
 	)
+}
+
+func (h *TicketHandler) CreateFAQTag(c *gin.Context) {
+
+	var request models.CreateFAQRequest
+
+	if err := c.ShouldBindJSON(&request); err != nil {
+
+		c.JSON(http.StatusBadRequest, models.ErrorResponse{
+			Success: false,
+			Error: models.Error{
+				Code:    "INVALID_REQUEST",
+				Message: err.Error(),
+			},
+		})
+		return
+	}
+
+	userIDValue, exists := c.Get("userID")
+	if !exists {
+
+		c.JSON(http.StatusUnauthorized, models.ErrorResponse{
+			Success: false,
+			Error: models.Error{
+				Code:    "UNAUTHORIZED",
+				Message: "User not authenticated",
+			},
+		})
+		return
+	}
+
+	userID, ok := userIDValue.(int)
+	if !ok {
+
+		c.JSON(http.StatusUnauthorized, models.ErrorResponse{
+			Success: false,
+			Error: models.Error{
+				Code:    "INVALID_USER",
+				Message: "Invalid user context",
+			},
+		})
+		return
+	}
+
+	faqTag, err := h.ticketService.CreateFAQTag(
+		database.DB,
+		&request,
+		userID,
+	)
+
+	if err != nil {
+
+		c.JSON(http.StatusInternalServerError, models.ErrorResponse{
+			Success: false,
+			Error: models.Error{
+				Code:    "CREATE_FAILED",
+				Message: err.Error(),
+			},
+		})
+		return
+	}
+
+	c.JSON(http.StatusCreated, models.SuccessResponse{
+		Success: true,
+		Data:    faqTag,
+	})
+}
+
+func (h *TicketHandler) GetFAQTags(c *gin.Context) {
+
+	var filter models.FAQFilter
+
+	// ===========================
+	// COMPANY ID
+	// ===========================
+
+	if companyID := c.Query("companyId"); companyID != "" {
+
+		id, err := strconv.Atoi(companyID)
+
+		if err != nil {
+
+			c.JSON(http.StatusBadRequest, models.ErrorResponse{
+				Success: false,
+				Error: models.Error{
+					Code:    "INVALID_COMPANY_ID",
+					Message: "CompanyId must be a valid integer",
+				},
+			})
+			return
+		}
+
+		filter.CompanyID = &id
+	}
+
+	// ===========================
+	// PROJECT NAME
+	// ===========================
+
+	if project := c.Query("projectName"); project != "" {
+
+		filter.ProjectName = &project
+	}
+
+	// ===========================
+	// TAG SEARCH
+	// ===========================
+
+	if tag := c.Query("tag"); tag != "" {
+
+		filter.Tag = &tag
+	}
+
+	// ===========================
+	// GET FAQ TAGS
+	// ===========================
+
+	faqs, err := h.ticketService.GetFAQTags(
+		database.DB,
+		&filter,
+	)
+
+	if err != nil {
+
+		c.JSON(http.StatusInternalServerError, models.ErrorResponse{
+			Success: false,
+			Error: models.Error{
+				Code:    "FETCH_FAILED",
+				Message: err.Error(),
+			},
+		})
+		return
+	}
+
+	// ===========================
+	// SUCCESS
+	// ===========================
+
+	c.JSON(http.StatusOK, models.SuccessResponse{
+		Success: true,
+		Data:    faqs,
+	})
 }

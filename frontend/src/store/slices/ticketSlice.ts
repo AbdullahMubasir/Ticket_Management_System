@@ -5,27 +5,8 @@ import {
   CreateTicketInput,
   UpdateTicketInput,
   TicketListResponse,
+  TicketStats,
 } from "../../types/ticket";
-
-export interface TicketStats {
-  totalItems: number;
-
-  openCount: number;
-
-  closedCount: number;
-
-  onHoldCount: number;
-
-  inProgressCount: number;
-
-  criticalCount: number;
-
-  highCount: number;
-
-  mediumCount: number;
-
-  lowCount: number;
-}
 
 interface TicketState {
   tickets: Ticket[];
@@ -87,11 +68,11 @@ export const fetchTickets = createAsyncThunk<
 
     limit?: number;
 
-    status?: string;
+    status?: string | string[];
 
     ticketType?: string;
 
-    priority?: string;
+    priority?: string | string[];
 
     search?: string;
 
@@ -101,7 +82,7 @@ export const fetchTickets = createAsyncThunk<
 
     projectName?: string;
 
-    companyName?: string;
+    companyName?: string | string[];
 
     fromDate?: string;
 

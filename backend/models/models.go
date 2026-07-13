@@ -88,13 +88,14 @@ type UserLogin struct {
 
 // UserRegister represents registration data
 type UserRegister struct {
-	Name        string `json:"name"`
-	Email       string `json:"email"`
-	Password    string `json:"password"`
-	CompanyName string `json:"companyName"`
-	Designation string `json:"designation"`
-	EmpID       string `json:"empId"`
-	ReportTo    *int   `json:"reportTo"`
+	Name          string   `json:"name"`
+	Email         string   `json:"email"`
+	Password      string   `json:"password"`
+	CompanyName   string   `json:"companyName"`
+	CompanyEmails []string `json:"companyEmails"`
+	Designation   string   `json:"designation"`
+	EmpID         string   `json:"empId"`
+	ReportTo      *int     `json:"reportTo"`
 }
 
 // UserResponse represents the response for authentication endpoints
@@ -139,6 +140,10 @@ type Ticket struct {
 
 	SoNumber *string `json:"soNumber,omitempty"`
 
+	Remarks *string `json:"remarks,omitempty"`
+
+	Invoice *string `json:"invoice,omitempty"`
+
 	Status string `json:"status"`
 
 	DueDate *time.Time `json:"dueDate"`
@@ -151,6 +156,21 @@ type Ticket struct {
 	CreatedBy      *int    `json:"createdBy"`
 	UpdatedBy      *int    `json:"updatedBy"`
 	AssignedToName *string `json:"assignedToName"`
+}
+
+type TicketHistory struct {
+	HistoryID      int       `json:"historyId"`
+	TicketID       int       `json:"ticketId"`
+	ActionType     string    `json:"actionType"`
+	FieldName      *string   `json:"fieldName,omitempty"`
+	OldValue       *string   `json:"oldValue,omitempty"`
+	NewValue       *string   `json:"newValue,omitempty"`
+	Remarks        *string   `json:"remarks,omitempty"`
+	ChangedBy      int       `json:"changedBy"`
+	ChangedByName  *string   `json:"changedByName,omitempty"`
+	ChangedByEmail *string   `json:"changedByEmail,omitempty"`
+	ChangedAt      time.Time `json:"changedAt"`
+	TraceID        string    `json:"traceId"`
 }
 
 // TicketCreate represents data for creating a ticket
@@ -172,6 +192,12 @@ type TicketCreate struct {
 	AssignedTo *int `json:"assignedTo"`
 
 	SoNumber *string `json:"soNumber,omitempty"`
+
+	CompanyEmails []string `json:"companyEmails,omitempty"`
+
+	Remarks *string `json:"remarks,omitempty"`
+
+	Invoice *string `json:"invoice"`
 
 	TicketType string `json:"ticketType" binding:"required"`
 
@@ -206,9 +232,13 @@ type TicketUpdate struct {
 
 	SoNumber *string `json:"soNumber,omitempty"`
 
+	Remarks *string `json:"remarks,omitempty"`
+
+	Invoice *string `json:"invoice"`
+
 	Status *string `json:"status"`
 
-	DueDate *time.Time `json:"dueDate"`
+	DueDate *time.Time `json:"due_date,omitempty" example:"2026-12-31T00:00:00Z"`
 }
 
 type TicketStats struct {
@@ -229,6 +259,14 @@ type TicketStats struct {
 	MediumCount int `json:"mediumCount"`
 
 	LowCount int `json:"lowCount"`
+
+	TotalBefore30Days int `json:"totalBefore30Days"`
+
+	TotalLast30Days int `json:"totalLast30Days"`
+
+	ClosedLast30Days int `json:"closedLast30Days"`
+
+	OnHoldLast30Days int `json:"onHoldLast30Days"`
 }
 
 type CompanyUser struct {
@@ -258,6 +296,7 @@ type Comment struct {
 	TicketID    int          `json:"ticketId"`
 	UserName    string       `json:"userName"`
 	Message     string       `json:"message"`
+	CommentType string       `json:"commentType"`
 	CreatedAt   time.Time    `json:"createdAt"`
 	TraceID     string       `json:"traceId"`
 	CreatedBy   *int         `json:"createdBy"`
@@ -269,6 +308,7 @@ type Comment struct {
 type CommentCreate struct {
 	UserName    string             `json:"userName"`
 	Message     string             `json:"message"`
+	CommentType string             `json:"commentType"`
 	Attachments []AttachmentCreate `json:"attachments"`
 }
 
@@ -323,6 +363,10 @@ type TicketDetail struct {
 
 	SoNumber *string `json:"soNumber,omitempty"`
 
+	Remarks *string `json:"remarks,omitempty"`
+
+	Invoice *string `json:"invoice"`
+
 	Status string `json:"status"`
 
 	DueDate *time.Time `json:"dueDate"`
@@ -332,8 +376,11 @@ type TicketDetail struct {
 
 	TraceID string `json:"traceId"`
 
-	CreatedBy *int `json:"createdBy"`
-	UpdatedBy *int `json:"updatedBy"`
+	CreatedBy      *int    `json:"createdBy"`
+	UpdatedBy      *int    `json:"updatedBy"`
+	CompanyName    *string `json:"companyName"`
+	CreatedByName  *string `json:"createdByName"`
+	CreatedByEmail *string `json:"createdByEmail"`
 
 	Comments    []Comment    `json:"comments"`
 	Attachments []Attachment `json:"attachments"`
@@ -384,6 +431,10 @@ type SLAMetrics struct {
 	NoDueDateCount int `json:"noDueDateCount"`
 
 	OverdueCount int `json:"overdueCount"`
+
+	ClosedFrontlineCount int `json:"closedFrontlineCount"`
+
+	ClosedOtherCount int `json:"closedOtherCount"`
 }
 
 type ForgotPasswordRequest struct {
@@ -394,4 +445,40 @@ type ResetPasswordRequest struct {
 	Token string `json:"token"`
 
 	NewPassword string `json:"newPassword"`
+}
+
+type FAQ struct {
+	FAQTagID int `json:"faqTagId"`
+
+	TicketID int `json:"ticketId"`
+
+	CompanyID *int `json:"companyId"`
+
+	ProjectName *string `json:"projectName"`
+
+	Title string `json:"title"`
+
+	Description *string `json:"description"`
+
+	Resolution *string `json:"resolution"`
+
+	Tag string `json:"tag"`
+
+	CreatedBy *int `json:"createdBy"`
+
+	CreatedAt time.Time `json:"createdAt"`
+}
+
+type CreateFAQRequest struct {
+	TicketID int `json:"ticketId" binding:"required"`
+
+	Tag string `json:"tag" binding:"required"`
+}
+
+type FAQFilter struct {
+	CompanyID *int `form:"companyId"`
+
+	ProjectName *string `form:"projectName"`
+
+	Tag *string `form:"tag"`
 }

@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"ticket-management-system/config"
@@ -169,137 +170,83 @@ func (s *AuthService) Register(
 	// =====================================
 
 	query := `
+INSERT INTO usermaster
+(
+    name,
+    company_name,
+    company_mail,
+    emp_id,
+    email,
+    password,
+    designation,
+    report_to,
+    CreatedBy,
+    updatedBY,
+    traceid
+)
+VALUES
+(
+    @name,
+    @company_name,
+    @company_mail,
+    @emp_id,
+    @email,
+    @password,
+    @designation,
+    @report_to,
+    @created_by,
+    @updated_by,
+    @traceid
+);
 
-		INSERT INTO usermaster
-		(
-			name,
-
-			company_name,
-
-			emp_id,
-
-			email,
-
-			password,
-
-			designation,
-
-			report_to,
-
-			CreatedBy,
-
-			updatedBY,
-
-			traceid
-		)
-
-		VALUES
-		(
-			@name,
-
-			@company_name,
-
-			@emp_id,
-
-			@email,
-
-			@password,
-
-			@designation,
-
-			@report_to,
-
-			@created_by,
-
-			@updated_by,
-
-			@traceid
-		);
-
-		SELECT
-			CAST(
-				SCOPE_IDENTITY()
-				as int
-			),
-			traceid
-
-		FROM usermaster
-
-		WHERE email = @searchEmail;
-	`
+SELECT
+    CAST(SCOPE_IDENTITY() AS INT),
+    traceid
+FROM usermaster
+WHERE email = @searchEmail;
+`
 
 	var reportToValue interface{}
 
 	if userData.ReportTo != nil {
-
-		reportToValue =
-			*userData.ReportTo
-
+		reportToValue = *userData.ReportTo
 	} else {
-
 		reportToValue = nil
 	}
 
-	args := []interface{}{
+	var companyMailValue interface{}
 
-		sql.Named(
-			"name",
-			userData.Name,
-		),
-
-		sql.Named(
-			"company_name",
-			userData.CompanyName,
-		),
-
-		sql.Named(
-			"emp_id",
-			userData.EmpID,
-		),
-
-		sql.Named(
-			"email",
-			userData.Email,
-		),
-
-		sql.Named(
-			"password",
-			string(
-				hashedPassword,
-			),
-		),
-
-		sql.Named(
-			"designation",
-			userData.Designation,
-		),
-
-		sql.Named(
-			"report_to",
-			reportToValue,
-		),
-
-		sql.Named(
-			"created_by",
-			nil,
-		),
-
-		sql.Named(
-			"updated_by",
-			nil,
-		),
-
-		sql.Named(
-			"traceid",
-			traceID,
-		),
-
-		sql.Named(
-			"searchEmail",
-			userData.Email,
-		),
+	if len(userData.CompanyEmails) > 0 {
+		companyMailValue = strings.Join(userData.CompanyEmails, ",")
+	} else {
+		companyMailValue = nil
 	}
 
+	args := []interface{}{
+		sql.Named("name", userData.Name),
+
+		sql.Named("company_name", userData.CompanyName),
+
+		sql.Named("company_mail", companyMailValue),
+
+		sql.Named("emp_id", userData.EmpID),
+
+		sql.Named("email", userData.Email),
+
+		sql.Named("password", string(hashedPassword)),
+
+		sql.Named("designation", userData.Designation),
+
+		sql.Named("report_to", reportToValue),
+
+		sql.Named("created_by", nil),
+
+		sql.Named("updated_by", nil),
+
+		sql.Named("traceid", traceID),
+
+		sql.Named("searchEmail", userData.Email),
+	}
 	var userID int
 
 	row :=
@@ -453,7 +400,7 @@ func (s *AuthService) RefreshToken(db *sql.DB, tokenString string) (*models.Toke
 
 	return &models.TokenResponse{
 		Token:     newToken,
-		ExpiresIn: 14400,
+		ExpiresIn: 28800,
 		User: models.UserResponse{
 			UserID:      user.UserID,
 			Name:        user.Name,

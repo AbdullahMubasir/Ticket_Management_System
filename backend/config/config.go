@@ -42,7 +42,7 @@ func LoadConfig() *Config {
 		},
 		JWT: JWTConfig{
 			SecretKey:     getEnv("JWT_SECRET", "your-secret-key-change-in-production"),
-			ExpiresIn:     3600,   // 1 hour
+			ExpiresIn:     28800,  // 8 hours
 			RefreshExpiry: 604800, // 7 days
 		},
 		CORS: CORSConfig{

@@ -23,25 +23,26 @@ const Dashboard: React.FC = () => {
   const dispatch = useAppDispatch();
   const [filters, setFilters] = useState({
     status: "",
-
     sortOrder: "DESC",
+    fromDate: "",
+    toDate: "",
   });
 
-  const [
-  slaMetrics,
-  setSLAMetrics
-] = useState({
+  const [slaMetrics, setSLAMetrics] = useState({
+    avgFirstResponseHours: 0,
 
-  avgFirstResponseHours: 0,
+    avgResolutionHours: 0,
 
-  avgResolutionHours: 0,
+    slaCompliance: 0,
 
-  slaCompliance: 0,
+    noDueDateCount: 0,
 
-  noDueDateCount: 0,
+    overdueCount: 0,
 
-  overdueCount: 0,
-});
+    closedFrontlineCount: 0,
+
+    closedOtherCount: 0,
+  });
   const {
     tickets = [],
 
@@ -53,6 +54,8 @@ const Dashboard: React.FC = () => {
     },
 
     stats = {
+      totalBefore30Days: 0,
+      totalLast30Days: 0,
       totalItems: 0,
       openCount: 0,
       closedCount: 0,
@@ -64,18 +67,22 @@ const Dashboard: React.FC = () => {
       lowCount: 0,
     },
   } = useAppSelector((state) => state.tickets);
-  const { users = [], currentUser } = useAppSelector((state) => state.users);
+  const { users = [] } = useAppSelector((state) => state.users);
 
   const { user } = useAuth();
 
   const isSuperAdmin = user?.role === "SuperAdmin";
 
+  const isBusinessHead = user?.designation === "Business Head";
+
   const [showUserModal, setShowUserModal] = useState(false);
 
   const [isEditingUser, setIsEditingUser] = useState(false);
 
-  const [selectedUser, setSelectedUser] =
-    useState<any>(null);
+  const [selectedUser, setSelectedUser] = useState<any>(null);
+
+  const canEditSelectedUser =
+    isSuperAdmin || selectedUser?.userId === user?.userId;
 
   const [dashboardPagination, setDashboardPagination] = useState({
     page: 1,
@@ -91,53 +98,35 @@ const Dashboard: React.FC = () => {
     reportTo: null,
   });
 
-  const handleUserClick = async (
-    userId: number
-  ) => {
+  const handleUserClick = async (userId: number) => {
+    const result = await dispatch(fetchUserById(userId));
 
-    const result =
-      await dispatch(
-        fetchUserById(userId)
-      );
-
-    if (
-      fetchUserById.fulfilled.match(
-        result
-      )
-    ) {
-
-      const user =
-        result.payload;
+    if (fetchUserById.fulfilled.match(result)) {
+      const user = result.payload;
 
       setSelectedUser(user);
 
       setEditUserData({
+        name: user.name || "",
 
-        name:
-          user.name || "",
+        email: user.email || "",
 
-        email:
-          user.email || "",
+        companyName: user.companyName || "",
 
-        companyName:
-          user.companyName || "",
+        empId: user.empId || "",
 
-        empId:
-          user.empId || "",
+        designation: user.designation || "",
 
-        designation:
-          user.designation || "",
-
-        reportTo:
-          user.reportTo || null,
+        reportTo: user.reportTo || null,
       });
 
       setShowUserModal(true);
+      setIsEditingUser(false);
     }
   };
 
   const handleUpdateUser = async () => {
-    if (!currentUser?.userId) return;
+    if (!user?.userId || !selectedUser) return;
 
     const result = await dispatch(
       updateUser({
@@ -163,6 +152,12 @@ const Dashboard: React.FC = () => {
 
   const dashboardMetrics = React.useMemo(() => {
     return {
+      // Count of all active tickets before 30 days (excluding Closed and OnHold)
+      totalBefore30Days: stats.totalBefore30Days || 0,
+
+      // Count of all active tickets in the last 30 days (excluding Closed and OnHold)
+      totalLast30Days: stats.totalLast30Days || 0,
+
       totalTickets: stats.totalItems || 0,
 
       openTickets: stats.openCount || 0,
@@ -188,13 +183,18 @@ const Dashboard: React.FC = () => {
   const tableColumns: TableColumn<Ticket>[] = [
     {
       key: "ticketId",
-      label: "#",
+      label: "TicketID",
       render: (value) => <>{`#${value}`}</>,
     },
     {
       key: "title",
       label: "Title",
       render: (value) => <>{value}</>,
+    },
+    {
+      key: "companyName",
+      label: "Company",
+      render: (value) => <>{String(value || "-")}</>,
     },
     {
       key: "priority",
@@ -248,25 +248,15 @@ const Dashboard: React.FC = () => {
     }));
   };
 
-  const fetchSLAMetrics =
-    async () => {
+  const fetchSLAMetrics = async () => {
+    try {
+      const data = await dashboardService.getSLAMetrics();
 
-      try {
-
-        const data =
-          await dashboardService
-            .getSLAMetrics();
-
-        setSLAMetrics(data);
-
-      } catch (error) {
-
-        console.error(
-          "Failed to fetch SLA metrics",
-          error
-        );
-      }
-    };
+      setSLAMetrics(data);
+    } catch (error) {
+      console.error("Failed to fetch SLA metrics", error);
+    }
+  };
 
   useEffect(() => {
     dispatch(
@@ -276,6 +266,10 @@ const Dashboard: React.FC = () => {
         limit: dashboardPagination.limit,
 
         status: filters.status || undefined,
+
+        fromDate: filters.fromDate || undefined,
+
+        toDate: filters.toDate || undefined,
       }),
     );
   }, [
@@ -284,14 +278,14 @@ const Dashboard: React.FC = () => {
     dashboardPagination.limit,
 
     filters.status,
+    filters.fromDate,
+    filters.toDate,
 
     dispatch,
   ]);
 
   useEffect(() => {
-
     fetchSLAMetrics();
-
   }, []);
 
   // =====================================
@@ -355,10 +349,10 @@ const Dashboard: React.FC = () => {
 
       <div className="max-w-[1800px] mx-auto px-6 xl:px-8 py-8">
         {/* Metrics Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-5 gap-4 sm:gap-6 mb-8">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 xl:grid-cols-6 gap-3 sm:gap-4 mb-8">
           <StatCard
-            title="Total Tickets"
-            value={dashboardMetrics.totalTickets || 0}
+            title="Old Tickets"
+            value={dashboardMetrics.totalBefore30Days || 0}
             icon={
               <svg
                 className="w-6 h-6 text-blue-600"
@@ -377,6 +371,28 @@ const Dashboard: React.FC = () => {
             bgColor="bg-blue-50"
             textColor="text-blue-600"
             trend={{ value: 12, isPositive: true }}
+          />
+          <StatCard
+            title="Total Tickets"
+            value={dashboardMetrics.totalLast30Days || 0}
+            icon={
+              <svg
+                className="w-6 h-6 text-green-600"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M12 8v4l3 3"
+                />
+              </svg>
+            }
+            bgColor="bg-green-50"
+            textColor="text-green-600"
+            trend={{ value: 4, isPositive: true }}
           />
           <StatCard
             title="Open Tickets"
@@ -498,7 +514,7 @@ const Dashboard: React.FC = () => {
                           100,
                           ((dashboardMetrics.priorityBreakdown.critical || 0) /
                             Math.max(1, dashboardMetrics.totalTickets || 1)) *
-                          100,
+                            100,
                         )}%`,
                       }}
                     ></div>
@@ -524,7 +540,7 @@ const Dashboard: React.FC = () => {
                           100,
                           ((dashboardMetrics.priorityBreakdown.high || 0) /
                             Math.max(1, dashboardMetrics.totalTickets || 1)) *
-                          100,
+                            100,
                         )}%`,
                       }}
                     ></div>
@@ -550,7 +566,7 @@ const Dashboard: React.FC = () => {
                           100,
                           ((dashboardMetrics.priorityBreakdown.medium || 0) /
                             Math.max(1, dashboardMetrics.totalTickets || 1)) *
-                          100,
+                            100,
                         )}%`,
                       }}
                     ></div>
@@ -574,7 +590,7 @@ const Dashboard: React.FC = () => {
                           100,
                           ((dashboardMetrics.priorityBreakdown.low || 0) /
                             Math.max(1, dashboardMetrics.totalTickets || 1)) *
-                          100,
+                            100,
                         )}%`,
                       }}
                     ></div>
@@ -587,9 +603,54 @@ const Dashboard: React.FC = () => {
             </div>
           </div>
 
+          {/*  Filter By Date   */}
+
+           {isBusinessHead && (
+
+          <div className="mt-6 border-t pt-5">
+            <h3 className="text-sm font-semibold text-gray-700 mb-4">
+              Filter by Date
+            </h3>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="block text-sm mb-2">From Date</label>
+
+                <input
+                  type="date"
+                  value={filters.fromDate}
+                  onChange={(e) =>
+                    setFilters((prev) => ({
+                      ...prev,
+                      fromDate: e.target.value,
+                    }))
+                  }
+                  className="w-full border rounded-lg px-3 py-2"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm mb-2">To Date</label>
+
+                <input
+                  type="date"
+                  value={filters.toDate}
+                  onChange={(e) =>
+                    setFilters((prev) => ({
+                      ...prev,
+                      toDate: e.target.value,
+                    }))
+                  }
+                  className="w-full border rounded-lg px-3 py-2"
+                />
+              </div>
+            </div>
+          </div>
+           )}
+
           {/* SLA Metrics */}
-        <div
-  className="
+          <div
+            className="
     bg-white
     rounded-xl
     shadow-sm
@@ -597,231 +658,248 @@ const Dashboard: React.FC = () => {
     border-gray-200
     p-4 sm:p-6
   "
->
-
-  <h2
-    className="
+          >
+            <h2
+              className="
       text-base sm:text-lg
       font-semibold
       text-gray-900
       mb-4
     "
-  >
-    SLA Metrics
-  </h2>
+            >
+              SLA Metrics
+            </h2>
 
- <div
-  className={`
+            <div
+              className={`
     grid
     grid-cols-1
     sm:grid-cols-2
-    ${
-      isSuperAdmin
-        ? "lg:grid-cols-5"
-        : "lg:grid-cols-3"
-    }
+    ${isSuperAdmin ? "lg:grid-cols-5" : "lg:grid-cols-3"}
     gap-3 sm:gap-4
   `}
->
+            >
+              {/* AVG FIRST RESPONSE */}
 
-    {/* AVG FIRST RESPONSE */}
-
-    <div
-      className="
+              <div
+                className="
         text-center
         p-4
         bg-blue-50
         rounded-lg
       "
-    >
-
-      <div
-        className="
+              >
+                <div
+                  className="
           text-xl sm:text-2xl
           font-bold
           text-blue-600
           mb-1
         "
-      >
+                >
+                  {slaMetrics.avgFirstResponseHours}h
+                </div>
 
-        {
-          slaMetrics
-            .avgFirstResponseHours
-        }h
-
-      </div>
-
-      <div
-        className="
+                <div
+                  className="
           text-xs sm:text-sm
           text-gray-600
         "
-      >
-        Avg First Response
-      </div>
+                >
+                  Avg First Response
+                </div>
+              </div>
 
-    </div>
+              {/* AVG RESOLUTION */}
 
-    {/* AVG RESOLUTION */}
-
-    <div
-      className="
+              <div
+                className="
         text-center
         p-4
         bg-indigo-50
         rounded-lg
       "
-    >
-
-      <div
-        className="
+              >
+                <div
+                  className="
           text-xl sm:text-2xl
           font-bold
           text-indigo-600
           mb-1
         "
-      >
+                >
+                  {slaMetrics.avgResolutionHours}h
+                </div>
 
-        {
-          slaMetrics
-            .avgResolutionHours
-        }h
-
-      </div>
-
-      <div
-        className="
+                <div
+                  className="
           text-xs sm:text-sm
           text-gray-600
         "
-      >
-        Avg Resolution
-      </div>
+                >
+                  Avg Resolution
+                </div>
+              </div>
 
-    </div>
+              {/* SLA COMPLIANCE */}
 
-    {/* SLA COMPLIANCE */}
-
-    <div
-      className="
+              <div
+                className="
         text-center
         p-4
         bg-green-50
         rounded-lg
       "
-    >
-
-      <div
-        className="
+              >
+                <div
+                  className="
           text-xl sm:text-2xl
           font-bold
           text-green-600
           mb-1
         "
-      >
+                >
+                  {slaMetrics.slaCompliance}%
+                </div>
 
-        {
-          slaMetrics
-            .slaCompliance
-        }%
-
-      </div>
-
-      <div
-        className="
+                <div
+                  className="
           text-xs sm:text-sm
           text-gray-600
         "
-      >
-        SLA Compliance
-      </div>
+                >
+                  SLA Compliance
+                </div>
+              </div>
 
-    </div>
+              {/* NO DUE DATE */}
 
-    {/* NO DUE DATE */}
-
-    {isSuperAdmin && (
-
-    <div
-      className="
+              {isSuperAdmin && (
+                <div
+                  className="
         text-center
         p-4
         bg-yellow-50
         rounded-lg
       "
-    >
-
-      <div
-        className="
+                >
+                  <div
+                    className="
           text-xl sm:text-2xl
           font-bold
           text-yellow-600
           mb-1
         "
-      >
+                  >
+                    {slaMetrics.noDueDateCount}
+                  </div>
 
-        {
-          slaMetrics
-            .noDueDateCount
-        }
-
-      </div>
-
-      <div
-        className="
+                  <div
+                    className="
           text-xs sm:text-sm
           text-gray-600
         "
-      >
-        No Due Date
-      </div>
+                  >
+                    No Due Date
+                  </div>
+                </div>
+              )}
+              {/* OVERDUE TICKETS */}
 
-    </div>
-
-    )}
-    {/* OVERDUE TICKETS */}
-
-    {isSuperAdmin && (
-
-    <div
-      className="
+              {isSuperAdmin && (
+                <div
+                  className="
         text-center
         p-4
         bg-red-50
         rounded-lg
       "
-    >
-
-      <div
-        className="
+                >
+                  <div
+                    className="
           text-xl sm:text-2xl
           font-bold
           text-red-600
           mb-1
         "
-      >
+                  >
+                    {slaMetrics.overdueCount}
+                  </div>
 
-        {
-          slaMetrics
-            .overdueCount
-        }
-
-      </div>
-
-      <div
-        className="
+                  <div
+                    className="
           text-xs sm:text-sm
           text-gray-600
         "
-      >
-        Overdue Tickets
-      </div>
-    </div>
-    )}
+                  >
+                    Overdue Tickets
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
 
-  </div>
+          {isBusinessHead && (
+
+<div className="grid grid-cols-2 gap-4 mt-5">
+
+    <div
+        className="
+        text-center
+        p-4
+        bg-purple-50
+        rounded-lg
+    ">
+
+        <div
+            className="
+            text-2xl
+            font-bold
+            text-purple-600
+        ">
+
+            {slaMetrics.closedFrontlineCount}
+
+        </div>
+
+        <div className="text-sm text-gray-600">
+
+            Closed - Frontline Support
+
+        </div>
+
+    </div>
+
+    <div
+        className="
+        text-center
+        p-4
+        bg-cyan-50
+        rounded-lg
+    ">
+
+        <div
+            className="
+            text-2xl
+            font-bold
+            text-cyan-600
+        ">
+
+            {slaMetrics.closedOtherCount}
+
+        </div>
+
+        <div className="text-sm text-gray-600">
+
+            Closed - Other Teams
+
+        </div>
+
+    </div>
 
 </div>
+
+ )}
         </div>
 
         {/* Recent Tickets */}
@@ -844,10 +922,11 @@ const Dashboard: React.FC = () => {
       px-3 py-1.5 text-sm font-medium
       rounded-lg transition-colors duration-200
 
-      ${filters.status === ""
-                      ? "bg-indigo-600 text-white"
-                      : "bg-gray-100 text-gray-700 hover:bg-gray-200"
-                    }
+      ${
+        filters.status === ""
+          ? "bg-indigo-600 text-white"
+          : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+      }
     `}
                 >
                   All
@@ -870,10 +949,11 @@ const Dashboard: React.FC = () => {
       px-3 py-1.5 text-sm font-medium
       rounded-lg transition-colors duration-200
 
-      ${filters.status === "Open"
-                      ? "bg-indigo-600 text-white"
-                      : "bg-gray-100 text-gray-700 hover:bg-gray-200"
-                    }
+      ${
+        filters.status === "Open"
+          ? "bg-indigo-600 text-white"
+          : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+      }
     `}
                 >
                   Open
@@ -896,10 +976,11 @@ const Dashboard: React.FC = () => {
       px-3 py-1.5 text-sm font-medium
       rounded-lg transition-colors duration-200
 
-      ${filters.status === "InProgress"
-                      ? "bg-indigo-600 text-white"
-                      : "bg-gray-100 text-gray-700 hover:bg-gray-200"
-                    }
+      ${
+        filters.status === "InProgress"
+          ? "bg-indigo-600 text-white"
+          : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+      }
     `}
                 >
                   In Progress
@@ -917,10 +998,11 @@ const Dashboard: React.FC = () => {
       px-3 py-1.5 text-sm font-medium
       rounded-lg transition-colors duration-200
 
-      ${filters.status === "OnHold"
-                      ? "bg-indigo-600 text-white"
-                      : "bg-gray-100 text-gray-700 hover:bg-gray-200"
-                    }
+      ${
+        filters.status === "OnHold"
+          ? "bg-indigo-600 text-white"
+          : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+      }
     `}
                 >
                   On Hold
@@ -943,10 +1025,11 @@ const Dashboard: React.FC = () => {
       px-3 py-1.5 text-sm font-medium
       rounded-lg transition-colors duration-200
 
-      ${filters.status === "Closed"
-                      ? "bg-indigo-600 text-white"
-                      : "bg-gray-100 text-gray-700 hover:bg-gray-200"
-                    }
+      ${
+        filters.status === "Closed"
+          ? "bg-indigo-600 text-white"
+          : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+      }
     `}
                 >
                   Closed
@@ -975,39 +1058,16 @@ const Dashboard: React.FC = () => {
     text-gray-600
   "
                 >
-
                   Showing{" "}
-
-                  {
-                    tickets.length > 0
-
-                      ? (
-                        (
-                          dashboardPagination.page - 1
-                        ) * dashboardPagination.limit
-                      ) + 1
-
-                      : 0
-                  }
-
-                  {" "}to{" "}
-
-                  {
-                    (
-                      (
-                        dashboardPagination.page - 1
-                      ) * dashboardPagination.limit
-                    ) + tickets.length
-                  }
-
-                  {" "}of{" "}
-
-                  {
-                    pagination.totalItems
-                  }
-
-                  {" "}tickets
-
+                  {tickets.length > 0
+                    ? (dashboardPagination.page - 1) *
+                        dashboardPagination.limit +
+                      1
+                    : 0}{" "}
+                  to{" "}
+                  {(dashboardPagination.page - 1) * dashboardPagination.limit +
+                    tickets.length}{" "}
+                  of {pagination.totalItems} tickets
                 </span>
                 <div className="flex items-center gap-2 sm:gap-3">
                   <label htmlFor="limit" className="text-sm text-gray-600">
@@ -1063,10 +1123,11 @@ const Dashboard: React.FC = () => {
                         <button
                           key={pageNum}
                           onClick={() => handlePageChange(pageNum)}
-                          className={`px-2.5 py-1 rounded-lg text-xs sm:px-3 sm:py-1.5 sm:text-sm font-medium transition-colors ${pageNum === dashboardPagination.page
-                            ? "bg-indigo-600 text-white border border-indigo-600"
-                            : "bg-gray-100 text-gray-700 border border-gray-300 hover:bg-gray-200"
-                            }`}
+                          className={`px-2.5 py-1 rounded-lg text-xs sm:px-3 sm:py-1.5 sm:text-sm font-medium transition-colors ${
+                            pageNum === dashboardPagination.page
+                              ? "bg-indigo-600 text-white border border-indigo-600"
+                              : "bg-gray-100 text-gray-700 border border-gray-300 hover:bg-gray-200"
+                          }`}
                         >
                           {pageNum}
                         </button>
@@ -1401,7 +1462,21 @@ const Dashboard: React.FC = () => {
                 Close
               </button>
 
-              {!isEditingUser ? (
+              {!canEditSelectedUser ? (
+                <button
+                  disabled
+                  className="
+                  px-5
+                  py-3
+                  rounded-xl
+                  bg-gray-200
+                  text-gray-500
+                  cursor-not-allowed
+                "
+                >
+                  View Only
+                </button>
+              ) : !isEditingUser ? (
                 <button
                   onClick={() => setIsEditingUser(true)}
                   className="

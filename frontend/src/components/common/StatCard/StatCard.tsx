@@ -39,9 +39,15 @@ const StatCard: React.FC<StatCardProps> = ({
         <div className={`${bgColor} ${textColor} p-4 rounded-lg flex items-center justify-center`}>
           <div className="w-8 h-8 flex items-center justify-center">
             {React.isValidElement(icon) ? (
-              React.cloneElement(icon as React.ReactElement, {
-                className: `w-6 h-6 ${icon.props.className || ''}`,
-              })
+              React.cloneElement(
+                icon as React.ReactElement<{ className?: string }>,
+                {
+                  className: `w-6 h-6 ${
+                    (icon as React.ReactElement<{ className?: string }>).
+                      props.className || ''
+                  }`,
+                },
+              )
             ) : (
               icon
             )}

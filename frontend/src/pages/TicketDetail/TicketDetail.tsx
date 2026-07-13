@@ -18,15 +18,35 @@ const TicketDetail: React.FC = () => {
   const currentUser = useUser();
   const [ticket, setTicket] = useState<any>(null);
   const [comments, setComments] = useState<Comment[]>([]);
+  const [commentType, setCommentType] = useState<
+  "Client" | "Internal"
+>("Client");
 
-  const loadComments = useCallback(async () => {
-    try {
-      const data = await commentService.getComments(parseInt(id!));
-      setComments(data);
-    } catch (error) {
-      console.error('Failed to load comments:', error);
-    }
-  }, [id]);
+const isInternalUser =
+  currentUser?.companyName?.trim().toLowerCase() === "buson";
+
+ const loadComments = useCallback(async () => {
+
+  try {
+
+    const data =
+      await commentService.getComments(
+        parseInt(id!),
+        commentType
+      );
+
+    setComments(data);
+
+  } catch (error) {
+
+    console.error(
+      "Failed to load comments:",
+      error
+    );
+
+  }
+
+}, [id, commentType]);
 
   useEffect(() => {
     if (id) {
@@ -51,6 +71,7 @@ const TicketDetail: React.FC = () => {
         ticketId: parseInt(id!),
         message,
         userName: currentUser?.name || 'Anonymous',
+        commentType,
       } as CreateCommentRequest);
       setComments((prev) => [...prev, newComment]);
     } catch (error) {
@@ -95,6 +116,7 @@ const TicketDetail: React.FC = () => {
     InProgress: 'bg-yellow-100 text-yellow-800',
     OnHold: 'bg-yellow-100 text-yellow-800',
     Closed: 'bg-gray-100 text-gray-800',
+    Invoice: 'bg-purple-100 text-purple-800',
   };
 
   const priorityColors: Record<string, string> = {
@@ -177,6 +199,55 @@ const TicketDetail: React.FC = () => {
 
           <div className="ticket-detail-comments">
             <h2>Comments ({comments.length})</h2>
+            {isInternalUser && (
+
+  <div
+    style={{
+      display: "flex",
+      gap: "10px",
+      marginBottom: "20px",
+    }}
+  >
+
+    <button
+
+      onClick={() =>
+        setCommentType("Client")
+      }
+
+      className={
+        commentType === "Client"
+          ? "active-comment-tab"
+          : ""
+      }
+
+    >
+
+      Client Discussion
+
+    </button>
+
+    <button
+
+      onClick={() =>
+        setCommentType("Internal")
+      }
+
+      className={
+        commentType === "Internal"
+          ? "active-comment-tab"
+          : ""
+      }
+
+    >
+
+      Internal Notes
+
+    </button>
+
+  </div>
+
+)}
             <div className="comments-list">
               {comments.map((comment) => (
                 <CommentItem
@@ -186,7 +257,9 @@ const TicketDetail: React.FC = () => {
                 />
               ))}
             </div>
-            <CommentInput onSubmit={handleAddComment} />
+            <CommentInput onSubmit={handleAddComment}
+            commentType={commentType}
+            />
           </div>
         </div>
       </div>

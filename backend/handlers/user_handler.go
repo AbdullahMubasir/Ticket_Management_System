@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"net/http"
 	"strconv"
+	"strings"
 	"ticket-management-system/models"
 	"ticket-management-system/services"
 
@@ -277,6 +278,62 @@ func (h *UserController) UpdateUser(
 				Error: models.Error{
 					Code:    "INVALID_USER",
 					Message: "Invalid user context",
+				},
+			},
+		)
+
+		return
+	}
+
+	roleValue,
+	exists :=
+	c.Get("role")
+
+	if !exists {
+
+		c.JSON(
+			http.StatusUnauthorized,
+			models.ErrorResponse{
+				Success: false,
+				Error: models.Error{
+					Code:    "UNAUTHORIZED",
+					Message: "Role not found in token",
+				},
+			},
+		)
+
+		return
+	}
+
+	role,
+	ok :=
+	roleValue.(string)
+
+	if !ok {
+
+		c.JSON(
+			http.StatusUnauthorized,
+			models.ErrorResponse{
+				Success: false,
+				Error: models.Error{
+					Code:    "INVALID_ROLE",
+					Message: "Invalid role in token",
+				},
+			},
+		)
+
+		return
+	}
+
+	if !strings.EqualFold(role, "SuperAdmin") && updatedBy != userID {
+
+		c.JSON(
+			http.StatusForbidden,
+			models.ErrorResponse{
+				Success: false,
+				Error: models.Error{
+					Code:    "FORBIDDEN",
+					Message: "Only SuperAdmin or the user themself can update this profile",
 				},
 			},
 		)

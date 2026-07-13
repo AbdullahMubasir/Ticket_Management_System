@@ -14,7 +14,7 @@ export const PRIORITY_COLORS = {
   Critical: 'purple',
 };
 
-export const TICKET_STATUS = ['Open', 'InProgress', 'OnHold', 'Closed'] as const;
+export const TICKET_STATUS = ['Open', 'InProgress', 'OnHold', 'Closed', 'Invoice'] as const;
 
 export const TICKET_PRIORITIES = ['Low', 'Medium', 'High', 'Critical'] as const;
 

@@ -317,6 +317,10 @@ func main() {
 			)
 
 			ticketRoutes.GET(
+				"/history/:ticketID",
+				ticketHandler.GetTicketHistory,
+			)
+			ticketRoutes.GET(
 				"/export",
 				ticketHandler.ExportTickets,
 			)
@@ -343,6 +347,14 @@ func main() {
 			ticketRoutes.GET(
 				"/sla-metrics",
 				ticketHandler.GetSLAMetrics,
+			)
+			ticketRoutes.POST(
+				"/faq/:ticketID",
+				ticketHandler.CreateFAQTag,
+			)
+			ticketRoutes.GET(
+				"/get-tags",
+				ticketHandler.GetFAQTags,
 			)
 		}
 	}

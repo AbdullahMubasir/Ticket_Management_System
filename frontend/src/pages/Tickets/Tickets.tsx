@@ -65,55 +65,55 @@ const Tickets: React.FC = () => {
   // PROJECTS
   // =====================================
 
-  const projects = [
-    "Rethink POS",
+  // const projects = [
+  //   "Rethink POS",
 
-    "Intellectual POS",
+  //   "Intellectual POS",
 
-    "Eway Addon",
+  //   "Eway Addon",
 
-    "Retail Addon",
+  //   "Retail Addon",
 
-    "Item Upload Addon",
+  //   "Item Upload Addon",
 
-    "Bulk Upload Addon",
+  //   "Bulk Upload Addon",
 
-    "SAP",
+  //   "SAP",
 
-    "Sellerkit",
+  //   "Sellerkit",
 
-    "WMS",
+  //   "WMS",
 
-    "Software Development",
+  //   "Software Development",
 
-    "Application  Development",
+  //   "Application  Development",
 
-    "Btrans",
+  //   "Btrans",
 
-    "CRM eServe",
+  //   "CRM eServe",
 
-    "Store Management System",
+  //   "Store Management System",
 
-    "Waresmart",
+  //   "Waresmart",
 
-    "Verifyt",
+  //   "Verifyt",
 
-    "Delivryt",
+  //   "Delivryt",
 
-    "Bajaj Integration",
+  //   "Bajaj Integration",
 
-    "Sony EDI Integration",
+  //   "Sony EDI Integration",
 
-    "LG EDI Integration",
+  //   "LG EDI Integration",
 
-    "HDB Integration",
+  //   "HDB Integration",
 
-    "IDFC Integration",
+  //   "IDFC Integration",
 
-    "whatsapp integration",
+  //   "whatsapp integration",
 
-    "Others",
-  ];
+  //   "Others",
+  // ];
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -311,31 +311,26 @@ const Tickets: React.FC = () => {
 
       label: "Project Name",
 
-      render: (_value, row) => (
-        <select
-          value={row.projectName || ""}
-          disabled
-          className="
-    min-w-[220px]
-    px-3
-    py-2
-    border
-    border-gray-300
-    rounded-lg
-    text-sm
-    bg-gray-100
-    text-gray-600
-    cursor-not-allowed
-  "
-        >
-          <option value="">Select Project</option>
+      render: (value) => (
+        <div className="min-w-[220px] text-sm text-gray-600">
+          {String(value || "-")}
+        </div>
+      ),
+    },
 
-          {projects.map((project) => (
-            <option key={project} value={project}>
-              {project}
-            </option>
-          ))}
-        </select>
+    // ===================================
+    // COMPANY NAME
+    // ===================================
+
+    {
+      key: "companyName",
+
+      label: "Company",
+
+      render: (value) => (
+        <div className="min-w-[220px] text-sm text-gray-600">
+          {String(value || "-")}
+        </div>
       ),
     },
 

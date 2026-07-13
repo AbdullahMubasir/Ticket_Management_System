@@ -4,6 +4,7 @@ import {
   CreateTicketInput,
   UpdateTicketInput,
   TicketListResponse,
+  TicketHistory,
 } from "../types/ticket";
 
 // Helper to transform date string to ISO timestamp
@@ -27,15 +28,15 @@ export const ticketService = {
   async getTickets(params?: {
     page?: number;
     limit?: number;
-    status?: string;
+    status?: string | string[];
     ticketType?: string;
-    priority?: string;
+    priority?: string | string[];
     search?: string;
     ticketId?: number;
-    assignedTo?: number;
+    assignedTo?: number | number[];
     customerName?: string;
     projectName?: string;
-    companyName?: string;
+    companyName?: string | string[];
     fromDate?: string;
 
     toDate?: string;
@@ -43,7 +44,32 @@ export const ticketService = {
     sortBy?: string;
     sortOrder?: "ASC" | "DESC";
   }): Promise<TicketListResponse> {
-    const queryParams: Record<string, string | number> = {};
+    const queryParams: Record<string, string | number | Array<string | number>> = {};
+
+    const normalizeStringFilter = (value?: string | string[]) => {
+      if (value === undefined) {
+        return undefined;
+      }
+      if (Array.isArray(value)) {
+        const normalized = value
+          .map((item) => item?.toString().trim())
+          .filter((item) => item !== "");
+        return normalized.length > 0 ? normalized : undefined;
+      }
+      const trimmed = value.toString().trim();
+      return trimmed !== "" ? trimmed : undefined;
+    };
+
+    const normalizeNumberFilter = (value?: number | number[]) => {
+      if (value === undefined) {
+        return undefined;
+      }
+      if (Array.isArray(value)) {
+        const normalized = value.filter((item) => typeof item === "number");
+        return normalized.length > 0 ? normalized : undefined;
+      }
+      return value;
+    };
 
     // =====================================
     // PAGINATION
@@ -61,16 +87,18 @@ export const ticketService = {
     // FILTERS
     // =====================================
 
-    if (params?.status) {
-      queryParams.status = params.status;
+    const statusParam = normalizeStringFilter(params?.status);
+    if (statusParam !== undefined) {
+      queryParams.status = statusParam;
     }
 
     if (params?.ticketType) {
       queryParams.ticketType = params.ticketType;
     }
 
-    if (params?.priority) {
-      queryParams.priority = params.priority;
+    const priorityParam = normalizeStringFilter(params?.priority);
+    if (priorityParam !== undefined) {
+      queryParams.priority = priorityParam;
     }
 
     if (params?.search) {
@@ -105,16 +133,18 @@ export const ticketService = {
     // COMPANY NAME FILTER
     // =====================================
 
-    if (params?.companyName) {
-      queryParams.companyName = params.companyName;
+    const companyNameParam = normalizeStringFilter(params?.companyName);
+    if (companyNameParam !== undefined) {
+      queryParams.companyName = companyNameParam;
     }
 
     // =====================================
     // ASSIGNED TO FILTER
     // =====================================
 
-    if (params?.assignedTo) {
-      queryParams.assignedTo = params.assignedTo;
+    const assignedToParam = normalizeNumberFilter(params?.assignedTo);
+    if (assignedToParam !== undefined) {
+      queryParams.assignedTo = assignedToParam;
     }
 
     // =====================================
@@ -154,10 +184,15 @@ export const ticketService = {
     return response;
   },
 
+
   async getTicketById(id: number): Promise<Ticket> {
     const response = await api.get<ApiResponse<Ticket>>(`/tickets/${id}`);
     return response.data;
   },
+
+
+  
+
 
   async createTicket(data: CreateTicketInput): Promise<Ticket> {
     // Transform the data to match backend expectations
@@ -189,24 +224,60 @@ export const ticketService = {
     await api.delete(`/tickets/${id}`);
   },
 
+  async getTicketHistory(
+  ticketId: number
+): Promise<TicketHistory[]> {
+
+  const response = await api.get<ApiResponse<TicketHistory[]>>(
+  `/tickets/history/${ticketId}`
+);
+
+  return response.data;
+},
+
   async exportTickets(params?: {
     page?: number;
     limit?: number;
-    status?: string;
-    priority?: string;
+    status?: string | string[];
+    priority?: string | string[];
     ticketType?: string;
     ticketId?: number;
-    companyName?: string;
+    companyName?: string | string[];
     customerName?: string;
     projectName?: string;
-    assignedTo?: number;
+    assignedTo?: number | number[];
     search?: string;
     fromDate?: string;
     toDate?: string;
     sortBy?: string;
     sortOrder?: "ASC" | "DESC";
   }): Promise<Blob> {
-    const queryParams: Record<string, string | number> = {};
+    const queryParams: Record<string, string | number | Array<string | number>> = {};
+
+    const normalizeStringFilter = (value?: string | string[]) => {
+      if (value === undefined) {
+        return undefined;
+      }
+      if (Array.isArray(value)) {
+        const normalized = value
+          .map((item) => item?.toString().trim())
+          .filter((item) => item !== "");
+        return normalized.length > 0 ? normalized : undefined;
+      }
+      const trimmed = value.toString().trim();
+      return trimmed !== "" ? trimmed : undefined;
+    };
+
+    const normalizeNumberFilter = (value?: number | number[]) => {
+      if (value === undefined) {
+        return undefined;
+      }
+      if (Array.isArray(value)) {
+        const normalized = value.filter((item) => typeof item === "number");
+        return normalized.length > 0 ? normalized : undefined;
+      }
+      return value;
+    };
 
     if (params?.page !== undefined) {
       queryParams.page = params.page;
@@ -216,12 +287,14 @@ export const ticketService = {
       queryParams.pageSize = params.limit;
     }
 
-    if (params?.status) {
-      queryParams.status = params.status;
+    const statusParam = normalizeStringFilter(params?.status);
+    if (statusParam !== undefined) {
+      queryParams.status = statusParam;
     }
 
-    if (params?.priority) {
-      queryParams.priority = params.priority;
+    const priorityParam = normalizeStringFilter(params?.priority);
+    if (priorityParam !== undefined) {
+      queryParams.priority = priorityParam;
     }
 
     if (params?.ticketType) {
@@ -236,16 +309,18 @@ export const ticketService = {
       queryParams.customerName = params.customerName;
     }
 
-    if (params?.companyName) {
-      queryParams.companyName = params.companyName;
+    const companyNameParam = normalizeStringFilter(params?.companyName);
+    if (companyNameParam !== undefined) {
+      queryParams.companyName = companyNameParam;
     }
 
     if (params?.projectName) {
       queryParams.projectName = params.projectName;
     }
 
-    if (params?.assignedTo !== undefined) {
-      queryParams.assignedTo = params.assignedTo;
+    const assignedToParam = normalizeNumberFilter(params?.assignedTo);
+    if (assignedToParam !== undefined) {
+      queryParams.assignedTo = assignedToParam;
     }
 
     if (params?.search) {

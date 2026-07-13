@@ -56,16 +56,17 @@ export const commentService = {
   // =====================================
 
   async getComments(
-    ticketId: number
-  ): Promise<Comment[]> {
+  ticketId: number,
+  commentType: "Client" | "Internal" = "Client"
+): Promise<Comment[]> {
 
-    const response =
-      await api.get<CommentApiResponse>(
-        `/tickets/${ticketId}/comments`
-      );
+  const response =
+    await api.get<CommentApiResponse>(
+      `/tickets/${ticketId}/comments?type=${commentType}`
+    );
 
-    return response.data || [];
-  },
+  return response.data || [];
+},
 
   // =====================================
   // CREATE COMMENT

@@ -117,6 +117,10 @@ const TicketForm:
       'IDFC Integration',
 
       'Whatsapp Integration',
+      
+      'Sellerkit Pos',
+
+      'Inventory Tool',
 
       'Others',
     ];
@@ -177,6 +181,7 @@ const TicketForm:
 
     const isSuperAdmin =
       user?.role === "SuperAdmin";
+    const isSupport = user?.designation === "Frontline Support";
 
 
 
@@ -587,37 +592,37 @@ const TicketForm:
 
           </div>
 
-          {/* DUE DATE */}
+           {
+            (isSuperAdmin || isSupport) && (
 
-          <div className="flex flex-col gap-2">
+              <div
+                className="flex flex-col gap-2"
+              >
 
-            <label
-              htmlFor="dueDate"
-              className="
+                <label
+                  htmlFor="companyName"
+                  className="
               text-sm
               font-semibold
               text-gray-800
             "
-            >
-              Due Date
-            </label>
+                >
+                  Company Name
+                </label>
 
-            <input
-              type="date"
+                <select
+                  id="companyName"
+                  name="companyName"
 
-              id="dueDate"
+                  value={
+                    formData.companyName
+                  }
 
-              name="due_date"
+                  onChange={
+                    handleChange
+                  }
 
-              value={
-                formData.due_date
-              }
-
-              onChange={
-                handleChange
-              }
-
-              className="
+                  className="
               w-full
               h-14
               px-4
@@ -627,13 +632,46 @@ const TicketForm:
               text-sm
               outline-none
               transition-all
+              bg-white
               focus:border-indigo-500
               focus:ring-4
               focus:ring-indigo-100
             "
-            />
+                >
 
-          </div>
+                  <option value="">
+                    Select Company
+                  </option>
+
+                  {
+                    companies.map(
+                      (company) => (
+
+                        <option
+                          key={
+                            company.companyName
+                          }
+
+                          value={
+                            company.companyName
+                          }
+                        >
+
+                          {
+                            company.companyName
+                          }
+
+                        </option>
+                      ),
+                    )
+                  }
+
+                </select>
+
+              </div>
+            )
+          }
+
 
         </div>
 
@@ -786,86 +824,7 @@ const TicketForm:
 
           </div>
 
-          {
-            isSuperAdmin && (
-
-              <div
-                className="flex flex-col gap-2"
-              >
-
-                <label
-                  htmlFor="companyName"
-                  className="
-              text-sm
-              font-semibold
-              text-gray-800
-            "
-                >
-                  Company Name
-                </label>
-
-                <select
-                  id="companyName"
-                  name="companyName"
-
-                  value={
-                    formData.companyName
-                  }
-
-                  onChange={
-                    handleChange
-                  }
-
-                  className="
-              w-full
-              h-14
-              px-4
-              rounded-2xl
-              border
-              border-gray-300
-              text-sm
-              outline-none
-              transition-all
-              bg-white
-              focus:border-indigo-500
-              focus:ring-4
-              focus:ring-indigo-100
-            "
-                >
-
-                  <option value="">
-                    Select Company
-                  </option>
-
-                  {
-                    companies.map(
-                      (company) => (
-
-                        <option
-                          key={
-                            company.companyName
-                          }
-
-                          value={
-                            company.companyName
-                          }
-                        >
-
-                          {
-                            company.companyName
-                          }
-
-                        </option>
-                      ),
-                    )
-                  }
-
-                </select>
-
-              </div>
-            )
-          }
-
+         
         </div>
 
 

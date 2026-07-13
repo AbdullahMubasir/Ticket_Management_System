@@ -105,28 +105,22 @@ Promise<User> {
 
   try {
 
-    const response =
-      await api.get<{
-        success: boolean;
-        data: User;
-      }>(
-        '/auth/profile'
-      );
+  const response = await api.get<{
+    success: boolean;
+    data: User;
+  }>('/auth/profile');
 
-    // RETURN USER DATA
+  return response.data;
 
-    return response.data;
+} catch (error: any) {
 
-  } catch (error: any) {
-
-    // TOKEN INVALID
-
+  if (error.response?.status === 401) {
     this.logout();
-
-    throw new Error(
-      'Session expired. Please login again.'
-    );
+    throw new Error("Session expired. Please login again.");
   }
+
+  throw error;
+}
 },
 
   // =========================================

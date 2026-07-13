@@ -1,0 +1,628 @@
+/* =====================================================
+   FAQ.css — visually matched to Reports.css
+   Same fonts, colors, spacing, table sizing, pagination
+   styling. No new features/content added — only visuals.
+   ===================================================== */
+
+.faq-container {
+  min-height: 100vh;
+  background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+  padding: 2rem;
+}
+
+.faq-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 2rem;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.faq-header h1 {
+  font-size: 2rem;
+  font-weight: 700;
+  color: #1f2937;
+  margin: 0;
+}
+
+/* Filters */
+.faq-filters {
+  background: white;
+  padding: 1.5rem;
+  border-radius: 1rem;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  margin-bottom: 2rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 1rem;
+  align-items: flex-end;
+}
+
+.filter-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.filter-group label {
+  font-weight: 600;
+  color: #374151;
+  font-size: 0.875rem;
+}
+
+.filter-input,
+.filter-select {
+  padding: 0.625rem 1rem;
+  border: 1px solid #d1d5db;
+  border-radius: 0.375rem;
+  font-size: 0.875rem;
+  transition: all 0.3s ease;
+}
+
+.filter-input:focus,
+.filter-select:focus {
+  outline: none;
+  border-color: #667eea;
+  box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+}
+
+/* Tickets / List FAQs toggle buttons */
+.faq-actions {
+  display: flex;
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+}
+
+.faq-actions button {
+  padding: 0.625rem 1.25rem;
+  background-color: #f3f4f6;
+  color: #374151;
+  border: 1px solid #d1d5db;
+  border-radius: 0.375rem;
+  font-weight: 600;
+  font-size: 0.875rem;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.faq-actions button:hover {
+  background-color: #e5e7eb;
+  border-color: #9ca3af;
+}
+
+.faq-actions button.active {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+  border-color: #667eea;
+  box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
+}
+
+/* Loading State */
+.loading-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 400px;
+  gap: 1rem;
+  color: #6b7280;
+  font-weight: 500;
+}
+
+/* Empty State */
+.empty-state {
+  background: white;
+  padding: 3rem 2rem;
+  border-radius: 1rem;
+  text-align: center;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  color: #6b7280;
+}
+
+/* Table */
+.table-wrapper {
+  background: white;
+  border-radius: 1rem;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  overflow-y: auto;
+  overflow-x: auto;
+  max-height: 600px;
+  margin-bottom: 2rem;
+  border: 1px solid #e5e7eb;
+}
+
+.table-wrapper::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.table-wrapper::-webkit-scrollbar-track {
+  background: #f1f5f9;
+  border-radius: 10px;
+}
+
+.table-wrapper::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 10px;
+}
+
+.table-wrapper::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+.reports-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.reports-table thead {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+.reports-table th {
+  padding: 1rem;
+  text-align: left;
+  font-weight: 600;
+  font-size: 0.875rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  border-bottom: 2px solid #e5e7eb;
+}
+
+.reports-table td {
+  padding: 1rem;
+  border-bottom: 1px solid #e5e7eb;
+  font-size: 0.875rem;
+  color: #374151;
+}
+
+.reports-table tbody tr {
+  transition: all 0.3s ease;
+}
+
+.reports-table tbody tr:hover {
+  background-color: #f9fafb;
+}
+
+.table-row:nth-child(even) {
+  background-color: #fafbfc;
+}
+
+/* Create Tag button (FAQTable action column) */
+.create-tag-btn {
+  padding: 0.5rem 1rem;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+  border: none;
+  border-radius: 0.375rem;
+  font-weight: 600;
+  font-size: 0.8125rem;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
+}
+
+.create-tag-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(102, 126, 234, 0.4);
+}
+
+.create-tag-btn:active {
+  transform: translateY(0);
+}
+
+/* Tag badge (FAQ view) */
+.tag-badge {
+  display: inline-block;
+  padding: 0.375rem 0.75rem;
+  border-radius: 0.25rem;
+  font-weight: 500;
+  font-size: 0.75rem;
+  white-space: nowrap;
+  background-color: #ede9fe;
+  color: #5b21b6;
+}
+
+/* =====================================================
+   Pagination — copied for visual parity; unused until
+   FAQ page has pagination logic wired in.
+   ===================================================== */
+.pagination-container {
+  background: white;
+  padding: 1.5rem;
+  border-radius: 1rem;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.pagination-info {
+  display: flex;
+  align-items: center;
+  gap: 2rem;
+  flex-wrap: wrap;
+}
+
+.pagination-info span {
+  color: #6b7280;
+  font-weight: 500;
+  font-size: 0.875rem;
+}
+
+.limit-selector {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.limit-selector label {
+  color: #6b7280;
+  font-weight: 500;
+  font-size: 0.875rem;
+}
+
+.limit-select {
+  padding: 0.375rem 0.75rem;
+  border: 1px solid #d1d5db;
+  border-radius: 0.375rem;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.pagination-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.pagination-btn,
+.page-btn {
+  padding: 0.5rem 0.75rem;
+  background-color: #f3f4f6;
+  color: #374151;
+  border: 1px solid #d1d5db;
+  border-radius: 0.375rem;
+  cursor: pointer;
+  font-weight: 500;
+  font-size: 0.875rem;
+  transition: all 0.3s ease;
+}
+
+.pagination-btn:hover:not(:disabled),
+.page-btn:hover {
+  background-color: #e5e7eb;
+  border-color: #9ca3af;
+}
+
+.pagination-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.page-numbers {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.page-btn.active {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+  border-color: #667eea;
+}
+
+.tag-input-container {
+
+  display: flex;
+
+  flex-wrap: wrap;
+
+  gap: 8px;
+
+  min-height: 46px;
+
+  padding: 8px;
+
+  border: 1px solid #d1d5db;
+
+  border-radius: 8px;
+
+  align-items: center;
+
+}
+
+.tag-input {
+
+  flex: 1;
+
+  min-width: 150px;
+
+  border: none;
+
+  outline: none;
+
+  font-size: 14px;
+
+}
+
+.tag-chip {
+
+  display: flex;
+
+  align-items: center;
+
+  gap: 8px;
+
+  background: #4f46e5;
+
+  color: white;
+
+  padding: 6px 12px;
+
+  border-radius: 20px;
+
+  font-size: 13px;
+
+}
+
+.tag-chip button {
+
+  background: transparent;
+
+  border: none;
+
+  color: white;
+
+  cursor: pointer;
+
+  font-size: 16px;
+
+}
+
+/* =====================================================
+   Responsive — same breakpoints/values as Reports.css
+   ===================================================== */
+@media (max-width: 1024px) {
+  .faq-container {
+    padding: 1.5rem;
+  }
+
+  .faq-header h1 {
+    font-size: 1.75rem;
+  }
+
+  .faq-filters {
+    grid-template-columns: repeat(2, 1fr);
+    padding: 1.25rem;
+    gap: 0.75rem;
+  }
+
+  .filter-group label {
+    font-size: 0.8rem;
+  }
+
+  .filter-input,
+  .filter-select {
+    padding: 0.5rem 0.75rem;
+    font-size: 0.8rem;
+  }
+
+  .reports-table th,
+  .reports-table td {
+    padding: 0.75rem;
+    font-size: 0.8rem;
+  }
+}
+
+@media (max-width: 768px) {
+  .faq-container {
+    padding: 1rem;
+  }
+
+  .faq-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.75rem;
+  }
+
+  .faq-header h1 {
+    font-size: 1.5rem;
+  }
+
+  .faq-filters {
+    grid-template-columns: 1fr;
+    padding: 1rem;
+    gap: 0.6rem;
+  }
+
+  .filter-group {
+    gap: 0.4rem;
+  }
+
+  .filter-group label {
+    font-size: 0.75rem;
+  }
+
+  .filter-input,
+  .filter-select {
+    padding: 0.5rem;
+    font-size: 0.85rem;
+  }
+
+  .table-wrapper {
+    max-height: 400px;
+    margin-bottom: 1rem;
+  }
+
+  .reports-table {
+    font-size: 0.75rem;
+  }
+
+  .reports-table th {
+    padding: 0.6rem;
+    font-size: 0.7rem;
+  }
+
+  .reports-table td {
+    padding: 0.5rem;
+    font-size: 0.75rem;
+  }
+
+  .tag-badge {
+    padding: 0.3rem 0.5rem;
+    font-size: 0.65rem;
+  }
+
+  .pagination-container {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 1rem;
+    gap: 0.75rem;
+  }
+
+  .pagination-info {
+    flex-direction: column;
+    gap: 0.75rem;
+    width: 100%;
+  }
+
+  .pagination-info span {
+    font-size: 0.8rem;
+  }
+
+  .limit-selector {
+    width: 100%;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .limit-selector label {
+    font-size: 0.8rem;
+  }
+
+  .limit-select {
+    width: 100%;
+    font-size: 0.85rem;
+  }
+
+  .pagination-controls {
+    width: 100%;
+    justify-content: flex-start;
+    overflow-x: auto;
+  }
+
+  .pagination-btn,
+  .page-btn {
+    padding: 0.4rem 0.6rem;
+    font-size: 0.75rem;
+  }
+}
+
+@media (max-width: 640px) {
+  .faq-container {
+    padding: 0.75rem;
+    background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+  }
+
+  .faq-header {
+    margin-bottom: 1rem;
+    flex-direction: column;
+  }
+
+  .faq-header h1 {
+    font-size: 1.25rem;
+  }
+
+  .faq-filters {
+    grid-template-columns: 1fr;
+    padding: 0.75rem;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+  }
+
+  .filter-group label {
+    font-size: 0.7rem;
+  }
+
+  .filter-input,
+  .filter-select {
+    padding: 0.4rem;
+    font-size: 0.8rem;
+  }
+
+  .loading-container {
+    min-height: 300px;
+    gap: 0.75rem;
+  }
+
+  .empty-state {
+    padding: 2rem 1rem;
+    border-radius: 0.75rem;
+  }
+
+  .table-wrapper {
+    max-height: 350px;
+    margin-bottom: 1rem;
+    border-radius: 0.75rem;
+  }
+
+  .reports-table th {
+    padding: 0.5rem;
+    font-size: 0.65rem;
+  }
+
+  .reports-table td {
+    padding: 0.4rem;
+    font-size: 0.7rem;
+  }
+
+  .tag-badge {
+    padding: 0.2rem 0.4rem;
+    font-size: 0.6rem;
+  }
+
+  .pagination-container {
+    padding: 0.75rem;
+    gap: 0.5rem;
+  }
+
+  .pagination-info {
+    gap: 0.5rem;
+  }
+
+  .pagination-info span {
+    font-size: 0.75rem;
+  }
+
+  .limit-selector {
+    width: 100%;
+  }
+
+  .limit-selector label {
+    font-size: 0.75rem;
+  }
+
+  .limit-select {
+    width: 100%;
+    padding: 0.3rem;
+    font-size: 0.8rem;
+  }
+
+  .page-numbers {
+    gap: 0.2rem;
+  }
+
+  .pagination-btn,
+  .page-btn {
+    padding: 0.3rem 0.5rem;
+    font-size: 0.7rem;
+  }
+}

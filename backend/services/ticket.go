@@ -24,6 +24,72 @@ func NewTicketService() *TicketService {
 	return &TicketService{}
 }
 
+func uniqueEmails(emails []string) []string {
+
+	seen := make(map[string]bool)
+
+	var result []string
+
+	for _, email := range emails {
+
+		email = strings.ToLower(strings.TrimSpace(email))
+
+		if email == "" {
+			continue
+		}
+
+		if !seen[email] {
+
+			seen[email] = true
+
+			result = append(result, email)
+		}
+	}
+
+	return result
+}
+
+func (s *TicketService) getCompanyEmailsForUser(db *sql.DB, companyName string,
+) ([]string, error) {
+
+	var companyMail sql.NullString
+
+	err := db.QueryRow(`
+        SELECT TOP 1 company_mail
+        FROM UserMaster
+        WHERE company_name = @p1
+          AND company_mail IS NOT NULL
+          AND LTRIM(RTRIM(company_mail)) <> ''
+    `, companyName).Scan(&companyMail)
+
+	if err != nil {
+		return nil, err
+	}
+
+	var emails []string
+
+	if companyMail.Valid {
+
+		mailList :=
+			strings.ReplaceAll(
+				companyMail.String,
+				";",
+				",",
+			)
+
+		for _, email := range strings.Split(mailList, ",") {
+
+			email = strings.TrimSpace(email)
+
+			if email != "" {
+				emails = append(emails, email)
+			}
+		}
+	}
+
+	return uniqueEmails(emails), nil
+}
+
 // CreateTicket creates a new ticket
 func (s *TicketService) CreateTicket(
 	db *sql.DB,
@@ -43,34 +109,23 @@ func (s *TicketService) CreateTicket(
 	err := db.QueryRow(`
 
 		EXEC sp_CreateTicket
+    @title = @p1,
+    @company_name = @p2,
+    @customer_name = @p3,
+    @employee_name = @p4,
+    @project_name = @p5,
+    @project_id = @p6,
+    @assigned_to = @p7,
+    @ticket_type = @p8,
+    @priority = @p9,
+    @description = @p10,
+    @due_date = @p11,
+    @so_number = @p12,
+    @remarks = @p13,
+    @invoice = @p14,
+    @created_by = @p15
+			`,
 
-			@title = @p1,
-
-			@company_name = @p2,
-
-			@customer_name = @p3,
-
-			@employee_name = @p4,
-
-			@project_name = @p5,
-
-			@project_id = @p6,
-
-			@assigned_to = @p7,
-
-			@ticket_type = @p8,
-
-			@priority = @p9,
-
-			@description = @p10,
-
-			@due_date = @p11,
-
-            @so_number = @p12,
-
-            @created_by = @p13
-
-	`,
 		ticket.Title,
 
 		ticket.CompanyName,
@@ -95,6 +150,10 @@ func (s *TicketService) CreateTicket(
 
 		ticket.SoNumber,
 
+		ticket.Remarks,
+
+		ticket.Invoice,
+
 		createdBy,
 	).Scan(
 		&ticketID,
@@ -110,6 +169,25 @@ func (s *TicketService) CreateTicket(
 			)
 	}
 
+	s.AddTicketHistory(
+
+		db,
+
+		ticketID,
+
+		"Ticket Created",
+
+		"",
+
+		"",
+
+		"",
+
+		nil,
+
+		createdBy,
+	)
+
 	// =====================================
 	// AUTO GET COMPANY NAME
 	// FOR NORMAL USERS
@@ -118,10 +196,11 @@ func (s *TicketService) CreateTicket(
 	if ticket.CompanyName == nil {
 
 		var userCompany sql.NullString
+		var companyMail sql.NullString
 
 		err = db.QueryRow(`
 
-			SELECT company_name
+			SELECT company_name, company_mail
 
 			FROM UserMaster
 
@@ -131,6 +210,7 @@ func (s *TicketService) CreateTicket(
 			createdBy,
 		).Scan(
 			&userCompany,
+			&companyMail,
 		)
 
 		if err == nil && userCompany.Valid {
@@ -188,12 +268,23 @@ func (s *TicketService) CreateTicket(
 		emailService :=
 			NewEmailService()
 
+		companyEmails, companyErr := s.getCompanyEmailsForUser(db, *ticket.CompanyName)
+
+		if companyErr != nil {
+			fmt.Println(
+				"FAILED TO GET COMPANY EMAILS:",
+				companyErr,
+			)
+		}
+
 		go func() {
 
 			err :=
 				emailService.SendTicketCreatedEmail(
 
 					creatorEmail,
+
+					companyEmails,
 
 					ticketID,
 
@@ -243,6 +334,10 @@ func (s *TicketService) CreateTicket(
 
 		SoNumber: ticket.SoNumber,
 
+		Remarks: ticket.Remarks,
+
+		Invoice: ticket.Invoice,
+
 		Status: "Open",
 
 		DueDate: ticket.DueDate,
@@ -278,36 +373,49 @@ SELECT
 	t.priority,
 	t.description,
 	t.so_number,
+	t.remarks,
+	t.invoice,
 	t.status,
 	t.due_date,
 	t.created_at,
 	t.updated_at,
 	t.traceid,
 	t.createdby,
-	t.updatedby
+	t.updatedby,
+	t.company_name AS ticket_company_name,
+	creator.company_name AS creator_company_name,
+	creator.name AS creator_name,
+	creator.email AS creator_email
 FROM tickets t
+LEFT JOIN UserMaster creator ON creator.user_id = t.createdby
 WHERE t.ticket_id = @p1
 `
 
 	var (
-		ticketIDOut  int
-		title        string
-		customerName sql.NullString
-		employeeName sql.NullString
-		projectName  sql.NullString
-		projectID    sql.NullInt64
-		assignedTo   sql.NullInt64
-		ticketType   string
-		priority     string
-		description  sql.NullString
-		soNumber     sql.NullString
-		status       string
-		dueDate      sql.NullTime
-		createdAt    sql.NullTime
-		updatedAt    sql.NullTime
-		traceID      string
-		createdBy    sql.NullInt64
-		updatedBy    sql.NullInt64
+		ticketIDOut        int
+		title              string
+		customerName       sql.NullString
+		employeeName       sql.NullString
+		projectName        sql.NullString
+		projectID          sql.NullInt64
+		assignedTo         sql.NullInt64
+		ticketType         string
+		priority           string
+		description        sql.NullString
+		soNumber           sql.NullString
+		remarks            sql.NullString
+		invoice            sql.NullString
+		status             string
+		dueDate            sql.NullTime
+		createdAt          sql.NullTime
+		updatedAt          sql.NullTime
+		traceID            string
+		createdBy          sql.NullInt64
+		updatedBy          sql.NullInt64
+		ticketCompanyName  sql.NullString
+		creatorCompanyName sql.NullString
+		creatorName        sql.NullString
+		creatorEmail       sql.NullString
 	)
 
 	err := db.QueryRow(query, ticketID).Scan(
@@ -322,6 +430,8 @@ WHERE t.ticket_id = @p1
 		&priority,
 		&description,
 		&soNumber,
+		&remarks,
+		&invoice,
 		&status,
 		&dueDate,
 		&createdAt,
@@ -329,6 +439,10 @@ WHERE t.ticket_id = @p1
 		&traceID,
 		&createdBy,
 		&updatedBy,
+		&ticketCompanyName,
+		&creatorCompanyName,
+		&creatorName,
+		&creatorEmail,
 	)
 
 	if err == sql.ErrNoRows {
@@ -363,6 +477,17 @@ WHERE t.ticket_id = @p1
 	var soNumberPtr *string
 	if soNumber.Valid {
 		soNumberPtr = &soNumber.String
+	}
+
+	var remarksPtr *string
+	if remarks.Valid {
+		remarksPtr = &remarks.String
+	}
+
+	var invoicePtr *string
+
+	if invoice.Valid {
+		invoicePtr = &invoice.String
 	}
 
 	var projectIDPtr *int
@@ -402,6 +527,24 @@ WHERE t.ticket_id = @p1
 	if updatedBy.Valid {
 		id := int(updatedBy.Int64)
 		updatedByPtr = &id
+	}
+
+	var ticketCompanyNamePtr *string
+	if ticketCompanyName.Valid && strings.TrimSpace(ticketCompanyName.String) != "" {
+		ticketCompanyNamePtr = &ticketCompanyName.String
+	} else if creatorCompanyName.Valid && strings.TrimSpace(creatorCompanyName.String) != "" {
+		creatorCompany := creatorCompanyName.String
+		ticketCompanyNamePtr = &creatorCompany
+	}
+
+	var createdByNamePtr *string
+	if creatorName.Valid {
+		createdByNamePtr = &creatorName.String
+	}
+
+	var createdByEmailPtr *string
+	if creatorEmail.Valid {
+		createdByEmailPtr = &creatorEmail.String
 	}
 
 	// =====================================
@@ -527,6 +670,10 @@ WHERE t.ticket_id = @p1
 
 		SoNumber: soNumberPtr,
 
+		Remarks: remarksPtr,
+
+		Invoice: invoicePtr,
+
 		Status: status,
 
 		DueDate: dueDatePtr,
@@ -541,24 +688,31 @@ WHERE t.ticket_id = @p1
 
 		UpdatedBy: updatedByPtr,
 
+		CompanyName: ticketCompanyNamePtr,
+
+		CreatedByName: createdByNamePtr,
+
+		CreatedByEmail: createdByEmailPtr,
+
 		Attachments: attachments,
 	}, nil
 }
 
+// GetTickets retrieves paginated tickets with filters using the stored procedure
 // GetTickets retrieves paginated tickets with filters
 func (s *TicketService) GetTickets(
 	db *sql.DB,
 	page int,
 	pageSize int,
-	status string,
+	status []string,
 	ticketType string,
-	priority string,
+	priority []string,
 	search string,
 	ticketID int,
 	customerName string,
 	projectName string,
-	companyName string,
-	assignedTo int,
+	companyName []string,
+	assignedTo []int,
 	fromDate string,
 	toDate string,
 	sortBy string,
@@ -620,6 +774,24 @@ func (s *TicketService) GetTickets(
 	}
 
 	// =========================================
+	// GET USER COMPANY
+	// =========================================
+
+	var userCompany string
+
+	err := db.QueryRow(`
+    SELECT company_name
+    FROM UserMaster
+    WHERE user_id = @p1
+`,
+		userID,
+	).Scan(&userCompany)
+
+	if err != nil {
+		return nil, fmt.Errorf("failed to get user company: %w", err)
+	}
+
+	// =========================================
 	// BASE QUERY
 	// =========================================
 
@@ -637,6 +809,8 @@ SELECT
 	t.project_name,
 
 	t.company_name,
+
+	creator.company_name AS creator_company_name,
 
 	creator.name AS created_by_name,
 
@@ -657,6 +831,10 @@ SELECT
 	t.status,
 
 	t.due_date,
+
+	t.so_number,
+
+	t.remarks,
 
 	t.created_at,
 
@@ -689,43 +867,66 @@ WHERE 1 = 1
 
 	if strings.ToLower(role) != "superadmin" {
 
-		query += fmt.Sprintf(`
-		AND
-		(
-			t.createdby = @p%d
-			OR
-			t.assigned_to = @p%d
-		)
-		`,
-			paramIndex,
-			paramIndex,
-		)
+		if strings.EqualFold(strings.TrimSpace(userCompany), "Buson") {
 
-		args = append(
-			args,
-			userID,
-		)
+			query += fmt.Sprintf(`
+        AND
+        (
+            t.createdby = @p%d
+            OR
+            t.assigned_to = @p%d
+        )
+        `,
+				paramIndex,
+				paramIndex,
+			)
 
-		paramIndex++
+			args = append(args, userID)
+
+			paramIndex++
+
+		} else {
+
+			query += fmt.Sprintf(`
+        AND
+        (
+            LTRIM(RTRIM(ISNULL(t.company_name, '')))
+            =
+            @p%d
+        )
+        `,
+				paramIndex,
+			)
+
+			args = append(
+				args,
+				strings.TrimSpace(userCompany),
+			)
+
+			paramIndex++
+		}
 	}
 
 	// =========================================
 	// STATUS FILTER
 	// =========================================
 
-	if status != "" {
+	if len(status) > 0 {
+		placeholders := make([]string, len(status))
+		for i := range status {
+			placeholders[i] = fmt.Sprintf("@p%d", paramIndex+i)
+		}
 
 		query += fmt.Sprintf(
-			" AND t.status = @p%d",
-			paramIndex,
+			" AND t.status IN (%s)",
+			strings.Join(placeholders, ","),
 		)
 
-		args = append(
-			args,
-			status,
-		)
+		for _, value := range status {
+			args = append(args, value)
+		}
 
-		paramIndex++
+		paramIndex += len(status)
 	}
 
 	// =========================================
@@ -751,19 +952,22 @@ WHERE 1 = 1
 	// PRIORITY FILTER
 	// =========================================
 
-	if priority != "" {
+	if len(priority) > 0 {
+		placeholders := make([]string, len(priority))
+		for i := range priority {
+			placeholders[i] = fmt.Sprintf("@p%d", paramIndex+i)
+		}
 
 		query += fmt.Sprintf(
-			" AND t.priority = @p%d",
-			paramIndex,
+			" AND t.priority IN (%s)",
+			strings.Join(placeholders, ","),
 		)
 
-		args = append(
-			args,
-			priority,
-		)
+		for _, value := range priority {
+			args = append(args, value)
+		}
 
-		paramIndex++
+		paramIndex += len(priority)
 	}
 
 	// =========================================
@@ -827,34 +1031,40 @@ WHERE 1 = 1
 	// COMPANY NAME FILTER
 	// =========================================
 
-	if companyName != "" {
+	if len(companyName) > 0 {
+		placeholders := make([]string, len(companyName))
+		for i := range companyName {
+			placeholders[i] = fmt.Sprintf("@p%d", paramIndex+i)
+		}
 
 		query += fmt.Sprintf(
-			" AND t.company_name LIKE @p%d",
-			paramIndex,
+			" AND t.company_name IN (%s)",
+			strings.Join(placeholders, ","),
 		)
 
-		args = append(
-			args,
-			"%"+companyName+"%",
-		)
+		for _, value := range companyName {
+			args = append(args, value)
+		}
 
-		paramIndex++
+		paramIndex += len(companyName)
 	}
 
-	if assignedTo > 0 {
+	if len(assignedTo) > 0 {
+		placeholders := make([]string, len(assignedTo))
+		for i := range assignedTo {
+			placeholders[i] = fmt.Sprintf("@p%d", paramIndex+i)
+		}
 
 		query += fmt.Sprintf(
-			" AND t.assigned_to = @p%d",
-			paramIndex,
+			" AND t.assigned_to IN (%s)",
+			strings.Join(placeholders, ","),
 		)
 
-		args = append(
-			args,
-			assignedTo,
-		)
+		for _, value := range assignedTo {
+			args = append(args, value)
+		}
 
-		paramIndex++
+		paramIndex += len(assignedTo)
 	}
 
 	// =========================================
@@ -1020,14 +1230,18 @@ WHERE 1 = 1
 			description    sql.NullString
 			companyNameDB  sql.NullString
 
-			createdByName  sql.NullString
-			createdByEmail sql.NullString
+			createdByCompanyName sql.NullString
+			createdByName        sql.NullString
+			createdByEmail       sql.NullString
 
 			projectID      sql.NullInt64
 			assignedTo     sql.NullInt64
 			assignedToName sql.NullString
 
 			dueDate sql.NullTime
+
+			soNumber sql.NullString
+			remarks  sql.NullString
 
 			createdAt sql.NullTime
 			updatedAt sql.NullTime
@@ -1043,6 +1257,7 @@ WHERE 1 = 1
 			&employeeName,
 			&projectNameDB,
 			&companyNameDB,
+			&createdByCompanyName,
 			&createdByName,
 			&createdByEmail,
 			&projectID,
@@ -1053,6 +1268,8 @@ WHERE 1 = 1
 			&description,
 			&ticket.Status,
 			&dueDate,
+			&soNumber,
+			&remarks,
 			&createdAt,
 			&updatedAt,
 			&ticket.TraceID,
@@ -1087,10 +1304,13 @@ WHERE 1 = 1
 				&projectNameDB.String
 		}
 
-		if companyNameDB.Valid {
-
+		if companyNameDB.Valid && strings.TrimSpace(companyNameDB.String) != "" {
 			ticket.CompanyName =
 				&companyNameDB.String
+		} else if createdByCompanyName.Valid && strings.TrimSpace(createdByCompanyName.String) != "" {
+			creatorCompany := createdByCompanyName.String
+			ticket.CompanyName =
+				&creatorCompany
 		}
 
 		if createdByName.Valid {
@@ -1192,9 +1412,11 @@ WHERE 1 = 1
 
 	countIndex := 1
 
-	if strings.ToLower(role) != "superadmin" {
+	if !strings.EqualFold(role, "superadmin") {
 
-		countQuery += fmt.Sprintf(`
+		if strings.EqualFold(strings.TrimSpace(userCompany), "Buson") {
+
+			countQuery += fmt.Sprintf(`
 		AND
 		(
 			t.createdby = @p%d
@@ -1202,31 +1424,54 @@ WHERE 1 = 1
 			t.assigned_to = @p%d
 		)
 		`,
-			countIndex,
-			countIndex,
-		)
+				countIndex,
+				countIndex,
+			)
 
-		countArgs = append(
-			countArgs,
-			userID,
-		)
+			countArgs = append(
+				countArgs,
+				userID,
+			)
 
-		countIndex++
+			countIndex++
+
+		} else {
+
+			countQuery += fmt.Sprintf(`
+		AND
+		(
+			LTRIM(RTRIM(ISNULL(t.company_name, '')))
+			=
+			@p%d
+		)
+		`,
+				countIndex,
+			)
+
+			countArgs = append(
+				countArgs,
+				strings.TrimSpace(userCompany),
+			)
+
+			countIndex++
+		}
 	}
-
-	if status != "" {
+	if len(status) > 0 {
+		placeholders := make([]string, len(status))
+		for i := range status {
+			placeholders[i] = fmt.Sprintf("@p%d", countIndex+i)
+		}
 
 		countQuery += fmt.Sprintf(
-			" AND t.status = @p%d",
-			countIndex,
+			" AND t.status IN (%s)",
+			strings.Join(placeholders, ","),
 		)
 
-		countArgs = append(
-			countArgs,
-			status,
-		)
+		for _, value := range status {
+			countArgs = append(countArgs, value)
+		}
 
-		countIndex++
+		countIndex += len(status)
 	}
 
 	if ticketType != "" {
@@ -1244,19 +1489,22 @@ WHERE 1 = 1
 		countIndex++
 	}
 
-	if priority != "" {
+	if len(priority) > 0 {
+		placeholders := make([]string, len(priority))
+		for i := range priority {
+			placeholders[i] = fmt.Sprintf("@p%d", countIndex+i)
+		}
 
 		countQuery += fmt.Sprintf(
-			" AND t.priority = @p%d",
-			countIndex,
+			" AND t.priority IN (%s)",
+			strings.Join(placeholders, ","),
 		)
 
-		countArgs = append(
-			countArgs,
-			priority,
-		)
+		for _, value := range priority {
+			countArgs = append(countArgs, value)
+		}
 
-		countIndex++
+		countIndex += len(priority)
 	}
 
 	if ticketID > 0 {
@@ -1304,34 +1552,40 @@ WHERE 1 = 1
 		countIndex++
 	}
 
-	if companyName != "" {
+	if len(companyName) > 0 {
+		placeholders := make([]string, len(companyName))
+		for i := range companyName {
+			placeholders[i] = fmt.Sprintf("@p%d", countIndex+i)
+		}
 
 		countQuery += fmt.Sprintf(
-			" AND t.company_name LIKE @p%d",
-			countIndex,
+			" AND t.company_name IN (%s)",
+			strings.Join(placeholders, ","),
 		)
 
-		countArgs = append(
-			countArgs,
-			"%"+companyName+"%",
-		)
+		for _, value := range companyName {
+			countArgs = append(countArgs, value)
+		}
 
-		countIndex++
+		countIndex += len(companyName)
 	}
 
-	if assignedTo > 0 {
+	if len(assignedTo) > 0 {
+		placeholders := make([]string, len(assignedTo))
+		for i := range assignedTo {
+			placeholders[i] = fmt.Sprintf("@p%d", countIndex+i)
+		}
 
 		countQuery += fmt.Sprintf(
-			" AND t.assigned_to = @p%d",
-			countIndex,
+			" AND t.assigned_to IN (%s)",
+			strings.Join(placeholders, ","),
 		)
 
-		countArgs = append(
-			countArgs,
-			assignedTo,
-		)
+		for _, value := range assignedTo {
+			countArgs = append(countArgs, value)
+		}
 
-		countIndex++
+		countIndex += len(assignedTo)
 	}
 
 	if fromDate != "" {
@@ -1474,6 +1728,7 @@ SELECT
     ISNULL(SUM(
         CASE
             WHEN LOWER(t.priority) = 'critical'
+                AND t.status NOT IN ('Closed', 'OnHold')
             THEN 1
             ELSE 0
         END
@@ -1482,6 +1737,7 @@ SELECT
     ISNULL(SUM(
         CASE
             WHEN LOWER(t.priority) = 'high'
+                AND t.status NOT IN ('Closed', 'OnHold')
             THEN 1
             ELSE 0
         END
@@ -1490,6 +1746,7 @@ SELECT
     ISNULL(SUM(
         CASE
             WHEN LOWER(t.priority) = 'medium'
+                AND t.status NOT IN ('Closed', 'OnHold')
             THEN 1
             ELSE 0
         END
@@ -1498,6 +1755,46 @@ SELECT
     ISNULL(SUM(
         CASE
             WHEN LOWER(t.priority) = 'low'
+                AND t.status NOT IN ('Closed', 'OnHold')
+            THEN 1
+            ELSE 0
+        END
+    ), 0),
+
+    -- =================================
+    -- LAST 30 DAY COUNTS
+    -- =================================
+
+    ISNULL(SUM(
+        CASE
+            WHEN t.created_at < DATEADD(day, -30, CAST(GETDATE() AS DATE))
+                AND t.status NOT IN ('Closed', 'OnHold')
+            THEN 1
+            ELSE 0
+        END
+    ), 0),
+
+    ISNULL(SUM(
+        CASE
+            WHEN t.created_at >= DATEADD(day, -30, CAST(GETDATE() AS DATE))
+            THEN 1
+            ELSE 0
+        END
+    ), 0),
+
+    ISNULL(SUM(
+        CASE
+            WHEN t.created_at >= DATEADD(day, -30, CAST(GETDATE() AS DATE))
+                AND t.status = 'Closed'
+            THEN 1
+            ELSE 0
+        END
+    ), 0),
+
+    ISNULL(SUM(
+        CASE
+            WHEN t.created_at >= DATEADD(day, -30, CAST(GETDATE() AS DATE))
+                AND t.status = 'OnHold'
             THEN 1
             ELSE 0
         END
@@ -1511,10 +1808,11 @@ WHERE 1 = 1
 	statsArgs := []interface{}{}
 
 	statsIndex := 1
+	if !strings.EqualFold(role, "superadmin") {
 
-	if strings.ToLower(role) != "superadmin" {
+		if strings.EqualFold(strings.TrimSpace(userCompany), "Buson") {
 
-		statsQuery += fmt.Sprintf(`
+			statsQuery += fmt.Sprintf(`
 		AND
 		(
 			t.createdby = @p%d
@@ -1522,31 +1820,55 @@ WHERE 1 = 1
 			t.assigned_to = @p%d
 		)
 		`,
-			statsIndex,
-			statsIndex,
-		)
+				statsIndex,
+				statsIndex,
+			)
 
-		statsArgs = append(
-			statsArgs,
-			userID,
-		)
+			statsArgs = append(
+				statsArgs,
+				userID,
+			)
 
-		statsIndex++
+			statsIndex++
+
+		} else {
+
+			statsQuery += fmt.Sprintf(`
+		AND
+		(
+			LTRIM(RTRIM(ISNULL(t.company_name, '')))
+			=
+			@p%d
+		)
+		`,
+				statsIndex,
+			)
+
+			statsArgs = append(
+				statsArgs,
+				strings.TrimSpace(userCompany),
+			)
+
+			statsIndex++
+		}
 	}
 
-	if status != "" {
+	if len(status) > 0 {
+		placeholders := make([]string, len(status))
+		for i := range status {
+			placeholders[i] = fmt.Sprintf("@p%d", statsIndex+i)
+		}
 
 		statsQuery += fmt.Sprintf(
-			" AND t.status = @p%d",
-			statsIndex,
+			" AND t.status IN (%s)",
+			strings.Join(placeholders, ","),
 		)
 
-		statsArgs = append(
-			statsArgs,
-			status,
-		)
+		for _, value := range status {
+			statsArgs = append(statsArgs, value)
+		}
 
-		statsIndex++
+		statsIndex += len(status)
 	}
 
 	if ticketType != "" {
@@ -1564,19 +1886,22 @@ WHERE 1 = 1
 		statsIndex++
 	}
 
-	if priority != "" {
+	if len(priority) > 0 {
+		placeholders := make([]string, len(priority))
+		for i := range priority {
+			placeholders[i] = fmt.Sprintf("@p%d", statsIndex+i)
+		}
 
 		statsQuery += fmt.Sprintf(
-			" AND t.priority = @p%d",
-			statsIndex,
+			" AND t.priority IN (%s)",
+			strings.Join(placeholders, ","),
 		)
 
-		statsArgs = append(
-			statsArgs,
-			priority,
-		)
+		for _, value := range priority {
+			statsArgs = append(statsArgs, value)
+		}
 
-		statsIndex++
+		statsIndex += len(priority)
 	}
 
 	if ticketID > 0 {
@@ -1624,34 +1949,40 @@ WHERE 1 = 1
 		statsIndex++
 	}
 
-	if companyName != "" {
+	if len(companyName) > 0 {
+		placeholders := make([]string, len(companyName))
+		for i := range companyName {
+			placeholders[i] = fmt.Sprintf("@p%d", statsIndex+i)
+		}
 
 		statsQuery += fmt.Sprintf(
-			" AND t.company_name LIKE @p%d",
-			statsIndex,
+			" AND t.company_name IN (%s)",
+			strings.Join(placeholders, ","),
 		)
 
-		statsArgs = append(
-			statsArgs,
-			"%"+companyName+"%",
-		)
+		for _, value := range companyName {
+			statsArgs = append(statsArgs, value)
+		}
 
-		statsIndex++
+		statsIndex += len(companyName)
 	}
 
-	if assignedTo > 0 {
+	if len(assignedTo) > 0 {
+		placeholders := make([]string, len(assignedTo))
+		for i := range assignedTo {
+			placeholders[i] = fmt.Sprintf("@p%d", statsIndex+i)
+		}
 
 		statsQuery += fmt.Sprintf(
-			" AND t.assigned_to = @p%d",
-			statsIndex,
+			" AND t.assigned_to IN (%s)",
+			strings.Join(placeholders, ","),
 		)
 
-		statsArgs = append(
-			statsArgs,
-			assignedTo,
-		)
+		for _, value := range assignedTo {
+			statsArgs = append(statsArgs, value)
+		}
 
-		statsIndex++
+		statsIndex += len(assignedTo)
 	}
 
 	if fromDate != "" {
@@ -1699,6 +2030,10 @@ WHERE 1 = 1
 		&stats.HighCount,
 		&stats.MediumCount,
 		&stats.LowCount,
+		&stats.TotalBefore30Days,
+		&stats.TotalLast30Days,
+		&stats.ClosedLast30Days,
+		&stats.OnHoldLast30Days,
 	)
 
 	if err != nil {
@@ -1727,6 +2062,181 @@ WHERE 1 = 1
 
 		Stats: stats,
 	}, nil
+}
+
+func (s *TicketService) GetTicketHistory(
+	db *sql.DB,
+	ticketID int,
+) ([]models.TicketHistory, error) {
+
+	rows, err := db.Query(`
+		EXEC sp_GetTicketHistory
+			@ticket_id = @p1
+	`,
+		ticketID,
+	)
+
+	if err != nil {
+
+		return nil,
+			fmt.Errorf(
+				"failed to get ticket history: %w",
+				err,
+			)
+	}
+
+	defer rows.Close()
+
+	var history []models.TicketHistory
+
+	for rows.Next() {
+
+		var item models.TicketHistory
+
+		var (
+			fieldName      sql.NullString
+			oldValue       sql.NullString
+			newValue       sql.NullString
+			remarks        sql.NullString
+			changedByName  sql.NullString
+			changedByEmail sql.NullString
+		)
+
+		err := rows.Scan(
+
+			&item.HistoryID,
+
+			&item.TicketID,
+
+			&item.ActionType,
+
+			&fieldName,
+
+			&oldValue,
+
+			&newValue,
+
+			&remarks,
+
+			&item.ChangedBy,
+
+			&changedByName,
+
+			&changedByEmail,
+
+			&item.ChangedAt,
+
+			&item.TraceID,
+		)
+
+		if err != nil {
+
+			return nil,
+				fmt.Errorf(
+					"failed to scan ticket history: %w",
+					err,
+				)
+		}
+
+		if fieldName.Valid {
+
+			item.FieldName = &fieldName.String
+		}
+
+		if oldValue.Valid {
+
+			item.OldValue = &oldValue.String
+		}
+
+		if newValue.Valid {
+
+			item.NewValue = &newValue.String
+		}
+
+		if remarks.Valid {
+
+			item.Remarks = &remarks.String
+		}
+
+		if changedByName.Valid {
+
+			item.ChangedByName = &changedByName.String
+		}
+
+		if changedByEmail.Valid {
+
+			item.ChangedByEmail = &changedByEmail.String
+		}
+
+		history = append(
+			history,
+			item,
+		)
+	}
+
+	if err = rows.Err(); err != nil {
+
+		return nil,
+			fmt.Errorf(
+				"failed to read ticket history: %w",
+				err,
+			)
+	}
+
+	return history, nil
+}
+
+func (s *TicketService) AddTicketHistory(
+	db *sql.DB,
+	ticketID int,
+	actionType string,
+	fieldName string,
+	oldValue string,
+	newValue string,
+	remarks *string,
+	changedBy int,
+) error {
+
+	_, err := db.Exec(`
+		EXEC sp_AddTicketHistory
+			@ticket_id = @p1,
+			@action_type = @p2,
+			@field_name = @p3,
+			@old_value = @p4,
+			@new_value = @p5,
+			@remarks = @p6,
+			@changed_by = @p7
+	`,
+		ticketID,
+		actionType,
+		fieldName,
+		oldValue,
+		newValue,
+		remarks,
+		changedBy,
+	)
+
+	return err
+}
+
+func (s *TicketService) GetUserName(
+	db *sql.DB,
+	userID int,
+) string {
+
+	var name sql.NullString
+
+	err := db.QueryRow(`
+		SELECT name
+		FROM UserMaster
+		WHERE user_id=@p1
+	`, userID).Scan(&name)
+
+	if err != nil || !name.Valid {
+		return ""
+	}
+
+	return name.String
 }
 
 // UpdateTicket updates an existing ticket
@@ -1822,6 +2332,18 @@ func (s *TicketService) UpdateTicket(
 		soNumber = req.SoNumber
 	}
 
+	remarks := existing.Remarks
+
+	if req.Remarks != nil {
+		remarks = req.Remarks
+	}
+
+	invoice := existing.Invoice
+
+	if req.Invoice != nil {
+		invoice = req.Invoice
+	}
+
 	// =====================================
 	// UPDATE TICKET
 	// =====================================
@@ -1856,7 +2378,11 @@ func (s *TicketService) UpdateTicket(
 
 			@so_number = @p13,
 
-			@updated_by = @p14
+			@remarks = @p14,
+
+			@updated_by = @p15,
+
+			@invoice = @p16
 
 	`,
 		ticketID,
@@ -1885,7 +2411,11 @@ func (s *TicketService) UpdateTicket(
 
 		soNumber,
 
+		remarks,
+
 		updatedBy,
+
+		invoice,
 	)
 
 	if err != nil {
@@ -1897,6 +2427,221 @@ func (s *TicketService) UpdateTicket(
 			)
 	}
 
+	if existing.Title != title {
+
+		_ = s.AddTicketHistory(
+			db,
+			ticketID,
+			"Title Changed",
+			"title",
+			existing.Title,
+			title,
+			nil,
+			updatedBy,
+		)
+	}
+
+	if existing.AssignedTo != nil &&
+		assignedTo != nil &&
+		*existing.AssignedTo != *assignedTo {
+
+		oldUser := s.GetUserName(
+			db,
+			*existing.AssignedTo,
+		)
+
+		newUser := s.GetUserName(
+			db,
+			*assignedTo,
+		)
+
+		_ = s.AddTicketHistory(
+			db,
+			ticketID,
+			"Assignment Changed",
+			"assigned_to",
+			oldUser,
+			newUser,
+			nil,
+			updatedBy,
+		)
+	}
+
+	if existing.TicketType != ticketType {
+
+		_ = s.AddTicketHistory(
+			db,
+			ticketID,
+			"Ticket Type Changed",
+			"ticket_type",
+			existing.TicketType,
+			ticketType,
+			nil,
+			updatedBy,
+		)
+	}
+
+	if existing.Priority != priority {
+
+		_ = s.AddTicketHistory(
+			db,
+			ticketID,
+			"Priority Changed",
+			"priority",
+			existing.Priority,
+			priority,
+			nil,
+			updatedBy,
+		)
+	}
+
+	if existing.Status != status {
+
+		_ = s.AddTicketHistory(
+			db,
+			ticketID,
+			"Status Changed",
+			"status",
+			existing.Status,
+			status,
+			nil,
+			updatedBy,
+		)
+	}
+
+	if existing.DueDate != nil &&
+		dueDate != nil &&
+		!existing.DueDate.Equal(*dueDate) {
+
+		_ = s.AddTicketHistory(
+			db,
+			ticketID,
+			"Due Date Changed",
+			"due_date",
+			existing.DueDate.Format("2006-01-02"),
+			dueDate.Format("2006-01-02"),
+			nil,
+			updatedBy,
+		)
+	}
+
+	if existing.Remarks != remarks {
+
+		oldRemarks := ""
+		if existing.Remarks != nil {
+			oldRemarks = *existing.Remarks
+		}
+
+		newRemarks := ""
+		if remarks != nil {
+			newRemarks = *remarks
+		}
+
+		if oldRemarks != newRemarks {
+			_ = s.AddTicketHistory(
+				db,
+				ticketID,
+				"Remarks Updated",
+				"remarks",
+				oldRemarks,
+				newRemarks,
+				nil,
+				updatedBy,
+			)
+		}
+	}
+
+	if existing.Status != "Closed" && status == "Closed" {
+		var recipientEmails []string
+
+		if existing.CreatedByEmail != nil {
+			recipientEmails = append(recipientEmails, *existing.CreatedByEmail)
+		}
+
+		var ccEmails []string
+
+		if existing.CompanyName != nil {
+
+			var companyEmails sql.NullString
+
+			err := db.QueryRow(`
+		SELECT TOP 1 company_email
+		FROM CompanyMaster
+		WHERE company_name = @p1
+		  AND company_email IS NOT NULL
+	`, *existing.CompanyName).Scan(&companyEmails)
+
+			if err == nil && companyEmails.Valid && companyEmails.String != "" {
+
+				for _, email := range strings.Split(companyEmails.String, ",") {
+
+					email = strings.TrimSpace(email)
+
+					if email != "" {
+						ccEmails = append(ccEmails, email)
+					}
+				}
+
+			} else if err != nil && err != sql.ErrNoRows {
+
+				fmt.Println("FAILED TO QUERY COMPANY EMAIL:", err)
+			}
+		}
+
+		if len(recipientEmails) > 0 {
+
+			emailSet := make(map[string]struct{})
+
+			var uniqueTo []string
+
+			for _, email := range recipientEmails {
+
+				email = strings.TrimSpace(email)
+
+				if email == "" {
+					continue
+				}
+
+				if _, found := emailSet[email]; !found {
+					emailSet[email] = struct{}{}
+					uniqueTo = append(uniqueTo, email)
+				}
+			}
+
+			emailSet = make(map[string]struct{})
+
+			var uniqueCc []string
+
+			for _, email := range ccEmails {
+
+				email = strings.TrimSpace(email)
+
+				if email == "" {
+					continue
+				}
+
+				if _, found := emailSet[email]; !found {
+					emailSet[email] = struct{}{}
+					uniqueCc = append(uniqueCc, email)
+				}
+			}
+
+			emailService := NewEmailService()
+
+			go func() {
+				if err := emailService.SendTicketClosedEmail(
+					uniqueTo,
+					uniqueCc,
+					ticketID,
+					title,
+					*existing.CompanyName,
+				); err != nil {
+
+					fmt.Println("CLOSED TICKET EMAIL ERROR:", err)
+				}
+			}()
+		}
+	}
 	// =====================================
 	// RETURN RESPONSE
 	// =====================================
@@ -1928,6 +2673,10 @@ func (s *TicketService) UpdateTicket(
 		DueDate: dueDate,
 
 		SoNumber: soNumber,
+
+		Remarks: remarks,
+
+		Invoice: invoice,
 
 		CreatedAt: existing.CreatedAt,
 
@@ -1979,20 +2728,33 @@ func (s *TicketService) AddComment(
 	// =====================================
 
 	err := db.QueryRow(`
+
 		EXEC sp_AddComment
 			@ticket_id = @p1,
 			@user_name = @p2,
 			@message = @p3,
-			@created_by = @p4
+			@comment_type = @p4,
+			@created_by = @p5
+
 	`,
 		ticketID,
 		comment.UserName,
 		comment.Message,
+		comment.CommentType,
 		createdBy,
 	).Scan(
 		&commentID,
 		&traceID,
 	)
+
+	if err != nil {
+
+		return nil,
+			fmt.Errorf(
+				"failed to add comment: %w",
+				err,
+			)
+	}
 
 	// =====================================
 	// SAVE COMMENT ATTACHMENTS
@@ -2023,97 +2785,6 @@ func (s *TicketService) AddComment(
 		}
 	}
 
-	if err != nil {
-
-		return nil,
-			fmt.Errorf(
-				"failed to add comment: %w",
-				err,
-			)
-	}
-
-	// =====================================
-	// GET TICKET TITLE
-	// =====================================
-
-	var ticketTitle string
-
-	err = db.QueryRow(`
-	SELECT title
-	FROM tickets
-	WHERE ticket_id = @p1
-`,
-		ticketID,
-	).Scan(
-		&ticketTitle,
-	)
-
-	if err != nil {
-
-		fmt.Println(
-			"FAILED TO GET TICKET TITLE:",
-			err,
-		)
-
-		ticketTitle = "Ticket"
-	}
-
-	// =====================================
-	// GET TICKET CREATOR EMAIL
-	// =====================================
-
-	var creatorEmail string
-
-	err = db.QueryRow(`
-		SELECT u.email
-		FROM tickets t
-		INNER JOIN UserMaster u
-			ON u.user_id = t.createdby
-		WHERE t.ticket_id = @p1
-	`,
-		ticketID,
-	).Scan(
-		&creatorEmail,
-	)
-
-	if err != nil {
-
-		fmt.Println(
-			"FAILED TO GET TICKET CREATOR EMAIL:",
-			err,
-		)
-
-	} else {
-
-		// =================================
-		// SEND EMAIL ASYNC
-		// =================================
-
-		emailService :=
-			NewEmailService()
-
-		go func() {
-
-			err :=
-				emailService.SendCommentNotificationEmail(
-					creatorEmail,
-					ticketID,
-					ticketTitle,
-					comment.UserName,
-					comment.Message,
-				)
-
-			if err != nil {
-
-				fmt.Println(
-					"COMMENT EMAIL ERROR:",
-					err,
-				)
-			}
-
-		}()
-	}
-
 	// =====================================
 	// RETURN RESPONSE
 	// =====================================
@@ -2127,6 +2798,8 @@ func (s *TicketService) AddComment(
 		UserName: comment.UserName,
 
 		Message: comment.Message,
+
+		CommentType: comment.CommentType,
 
 		CreatedAt: time.Now().UTC(),
 
@@ -2607,6 +3280,7 @@ func (s *TicketService) DeleteAttachment(db *sql.DB, attachmentID int, isComment
 func (s *TicketService) GetComments(
 	db *sql.DB,
 	ticketID int,
+	commentType string,
 ) ([]models.Comment, error) {
 
 	rows, err := db.Query(`
@@ -2616,6 +3290,7 @@ func (s *TicketService) GetComments(
 			c.ticket_id,
 			c.user_name,
 			c.message,
+			c.comment_type,
 			c.created_at,
 			c.traceid,
 			c.createdby,
@@ -2623,11 +3298,17 @@ func (s *TicketService) GetComments(
 
 		FROM comments c
 
-		WHERE c.ticket_id = @p1
+		WHERE
+			c.ticket_id = @p1
+			AND c.comment_type = @p2
 
-		ORDER BY c.created_at ASC
+		ORDER BY
+			c.created_at ASC
 
-	`, ticketID)
+	`,
+		ticketID,
+		commentType,
+	)
 
 	if err != nil {
 
@@ -2655,6 +3336,8 @@ func (s *TicketService) GetComments(
 			&comment.UserName,
 
 			&comment.Message,
+
+			&comment.CommentType,
 
 			&comment.CreatedAt,
 
@@ -2706,6 +3389,15 @@ func (s *TicketService) GetComments(
 			comments,
 			comment,
 		)
+	}
+
+	if err := rows.Err(); err != nil {
+
+		return nil,
+			fmt.Errorf(
+				"failed to iterate comments: %w",
+				err,
+			)
 	}
 
 	return comments, nil
@@ -2809,6 +3501,10 @@ func (s *TicketService) GetSLAMetrics(
 		&metrics.NoDueDateCount,
 
 		&metrics.OverdueCount,
+
+		&metrics.ClosedFrontlineCount,
+
+		&metrics.ClosedOtherCount,
 	)
 
 	if err != nil {
@@ -2820,5 +3516,125 @@ func (s *TicketService) GetSLAMetrics(
 			)
 	}
 
+	// Recalculate no due and overdue counts excluding Closed and OnHold tickets.
+	var noDueCount int
+	var overdueCount int
+
+	err = db.QueryRow(`
+		SELECT
+			ISNULL(SUM(CASE WHEN due_date IS NULL AND status NOT IN ('Closed', 'OnHold') THEN 1 ELSE 0 END), 0),
+			ISNULL(SUM(CASE WHEN due_date < GETDATE() AND status NOT IN ('Closed', 'OnHold') THEN 1 ELSE 0 END), 0)
+		FROM tickets
+	`).Scan(
+		&noDueCount,
+		&overdueCount,
+	)
+
+	if err == nil {
+		metrics.NoDueDateCount = noDueCount
+		metrics.OverdueCount = overdueCount
+	}
+
 	return &metrics, nil
+}
+
+func (s *TicketService) CreateFAQTag(
+	db *sql.DB,
+	request *models.CreateFAQRequest,
+	createdBy int,
+) (*models.FAQ, error) {
+
+	var faq models.FAQ
+
+	err := db.QueryRow(
+
+		`
+		EXEC sp_CreateFAQTag
+			@TicketId = @p1,
+			@Tag = @p2,
+			@CreatedBy = @p3
+		`,
+
+		request.TicketID,
+		request.Tag,
+		createdBy,
+	).Scan(
+		&faq.FAQTagID,
+	)
+
+	if err != nil {
+
+		return nil,
+			fmt.Errorf(
+				"failed to create FAQ tag: %w",
+				err,
+			)
+	}
+
+	// Return response
+
+	faq.TicketID = request.TicketID
+
+	faq.Tag = request.Tag
+
+	faq.CreatedBy = &createdBy
+
+	faq.CreatedAt = time.Now().UTC()
+
+	return &faq, nil
+}
+
+func (s *TicketService) GetFAQTags(
+	db *sql.DB,
+	filter *models.FAQFilter,
+) ([]models.FAQ, error) {
+
+	rows, err := db.Query(
+		`
+		EXEC sp_GetFAQTags
+			@CompanyId = @p1,
+			@ProjectName = @p2,
+			@Tag = @p3
+		`,
+		filter.CompanyID,
+		filter.ProjectName,
+		filter.Tag,
+	)
+
+	if err != nil {
+		return nil, fmt.Errorf("failed to get FAQ tags: %w", err)
+	}
+	defer rows.Close()
+
+	var faqs []models.FAQ
+
+	for rows.Next() {
+
+		var faq models.FAQ
+
+		err := rows.Scan(
+			&faq.FAQTagID,
+			&faq.TicketID,
+			&faq.CompanyID,
+			&faq.ProjectName,
+			&faq.Title,
+			&faq.Description,
+			&faq.Resolution,
+			&faq.Tag,
+			&faq.CreatedBy,
+			&faq.CreatedAt,
+		)
+
+		if err != nil {
+			return nil, fmt.Errorf("failed to scan FAQ: %w", err)
+		}
+
+		faqs = append(faqs, faq)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	return faqs, nil
 }

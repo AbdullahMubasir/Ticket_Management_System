@@ -5,6 +5,7 @@ interface CommentInputProps {
   onSubmit: (content: string, files: File[], audioFile: File | null) => void;
   onCancel?: () => void;
   loading?: boolean;
+  commentType: "Client" | "Internal";
   placeholder?: string;
 }
 
@@ -17,6 +18,7 @@ const CommentInput: React.FC<CommentInputProps> = ({
   onSubmit,
   onCancel,
   loading = false,
+  commentType,
   placeholder = 'Write a comment...',
 }) => {
   const [content, setContent] = useState('');
@@ -255,7 +257,9 @@ const CommentInput: React.FC<CommentInputProps> = ({
           >
             <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
           </svg>
-          Add a comment
+          {commentType === "Internal"
+    ? "Add an internal note"
+    : "Add a client comment"}
         </button>
       )}
     </div>

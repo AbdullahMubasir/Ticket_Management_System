@@ -27,6 +27,11 @@ export const STATUS_MAPPING: Record<TicketStatus, StatusConfig> = {
     color: 'gray',
     icon: '🔒',
   },
+  Invoice: {
+    label: 'Invoice',
+    color: 'purple',
+    icon: '💰',
+  },
 };
 
 export const PRIORITY_MAPPING: Record<string, StatusConfig> = {

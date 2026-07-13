@@ -36,6 +36,7 @@ CREATE TABLE usermaster (
     company_name VARCHAR(255),
     emp_id VARCHAR(50),
     email VARCHAR(254) NOT NULL UNIQUE,
+    company_mail VARCHAR(1000),
     password VARCHAR(255) NOT NULL,
     designation VARCHAR(100),
     report_to INT NULL,
@@ -175,6 +176,7 @@ CREATE PROCEDURE sp_CreateUser
     @company_name VARCHAR(255),
     @emp_id VARCHAR(50),
     @email VARCHAR(254),
+    @company_mail VARCHAR(1000) = NULL,
     @password VARCHAR(255),
     @designation VARCHAR(100),
     @report_to INT = NULL,
@@ -190,9 +192,9 @@ BEGIN
     SET @traceid = NEWID();
 
     INSERT INTO usermaster 
-    (name, company_name, emp_id, email, password, designation, report_to, CreatedBy, updatedBY, traceid)
+    (name, company_name, emp_id, email, company_mail, password, designation, report_to, CreatedBy, updatedBY, traceid)
     VALUES 
-    (@name, @company_name, @emp_id, @email, @password, @designation, @report_to, @created_by, @updated_by, @traceid);
+    (@name, @company_name, @emp_id, @email, @company_mail, @password, @designation, @report_to, @created_by, @updated_by, @traceid);
 
     -- Get inserted ID
     SET @user_id = SCOPE_IDENTITY();

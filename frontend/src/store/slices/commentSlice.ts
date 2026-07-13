@@ -16,14 +16,35 @@ const initialState: CommentState = {
   error: null,
 };
 
-export const fetchComments = createAsyncThunk<Comment[], number>(
-  'comments/fetchComments',
-  async (ticketId, { rejectWithValue }) => {
+export const fetchComments = createAsyncThunk<
+  Comment[],
+  {
+    ticketId: number;
+    commentType: "Client" | "Internal";
+  }
+>(
+  "comments/fetchComments",
+  async (
+    { ticketId, commentType },
+    { rejectWithValue }
+  ) => {
     try {
-      const comments = await commentService.getComments(ticketId);
+
+      const comments =
+        await commentService.getComments(
+          ticketId,
+          commentType
+        );
+
       return comments;
+
     } catch (error: any) {
-      return rejectWithValue(error.message || 'Failed to fetch comments');
+
+      return rejectWithValue(
+        error.message ||
+        "Failed to fetch comments"
+      );
+
     }
   }
 );

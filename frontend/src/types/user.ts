@@ -62,6 +62,7 @@ export interface RegisterRequest {
   email: string;
   password: string;
   companyName?: string;
+  companyEmails?: string[];
   designation?: string;
   empId?: string;
   reportTo?: number | null;

@@ -6,11 +6,15 @@ import { useTicket } from "../../../hooks/useTicket";
 
 import { useUser } from "../../../hooks/useAuth";
 
-import {
-  CreateCommentRequest,
-} from "../../../types/comment";
+import { CreateCommentRequest } from "../../../types/comment";
 
-import { Attachment, TicketStatus, UpdateTicketInput } from "../../../types/ticket";
+import { fetchTicketHistory } from "../../../store/slices/ticketHistorySlice";
+
+import {
+  Attachment,
+  TicketStatus,
+  UpdateTicketInput,
+} from "../../../types/ticket";
 
 import {
   fetchComments,
@@ -25,36 +29,64 @@ import CommentInput from "../CommentInput/CommentInput";
 import CommentItem from "../CommentItem/CommentItem";
 
 import StatusBadge from "../StatusBadge/StatusBadge";
+import TicketTimeline from "@/components/TicketTimeline/TicketTimeline";
 
 // ==========================
 // PROJECT OPTIONS
 // ==========================
 
 const projectOptions = [
-  "Rethink POS",
-  "Intellectual POS",
-  "SAP",
-  "Sellerkit",
-  "WMS",
-  "Software Development",
-  "Application  Development",
-  "Eway Addon",
-  "Retail Addon",
-  "Item Upload Addon",
-  "Bulk Upload Addon",
-  "Btrans",
-  "CRM eServe",
-  "Store Management System",
-  "Waresmart",
-  "Verifyt",
-  "Delivryt",
-  "Bajaj Integration",
-  "Sony EDI Integration",
-  "LG EDI Integration",
-  "HDB Integration",
-  "IDFC Integration",
-  "whatsapp integration",
-  "Others",
+  'Rethink POS',
+
+      'Intellectual POS',
+
+      'Eway Addon',
+
+      'Retail Addon',
+
+      'Item Upload Addon',
+
+      'SAP',
+
+      'Sellerkit',
+
+      'WMS',
+
+      'Software Development',
+
+      'Application  Development',
+
+      'Bulk Upload Addon',
+
+      'Btrans',
+
+      'CRM eServe',
+
+      'Store Management System',
+
+      'Waresmart',
+
+      'Verifyt',
+
+      'Delivryt',
+
+      'Bajaj Integration',
+
+      'Sony EDI Integration',
+
+      'LG EDI Integration',
+
+      'HDB Integration',
+
+      'IDFC Integration',
+
+      'Whatsapp Integration',
+      
+      'Sellerkit Pos',
+
+      'Inventory Tool',
+
+      'Others',
 ];
 
 interface TicketDetailModalProps {
@@ -71,6 +103,11 @@ const TicketDetailModal: React.FC<TicketDetailModalProps> = ({
   const currentUser = useUser();
 
   const isSuperAdmin = currentUser?.role === "SuperAdmin";
+
+  const canCloseTicket = currentUser?.designation === "Frontline Support";
+
+  const isInternalUser =
+  currentUser?.companyName?.trim().toLowerCase() === "buson";
 
   const {
     // tickets,
@@ -107,13 +144,22 @@ const TicketDetailModal: React.FC<TicketDetailModalProps> = ({
     projectName: "",
     ticketType: "",
     soNumber: "",
+    due_date: undefined,
+    remarks: "",
+    invoice: "",
   });
   const [currentTicket, setCurrentTicket] = useState<any>(null);
+  const { history: ticketHistory } = useAppSelector(
+    (state) => state.ticketHistory,
+  );
 
+  const [resolutionError, setResolutionError] = useState("");
 
+  const [previewImage, setPreviewImage] = useState<string | null>(null);
 
-  const [previewImage, setPreviewImage] =
-    useState<string | null>(null);
+  const [commentType, setCommentType] = useState<
+  "Client" | "Internal"
+>("Client");
 
   // ==========================
   // FETCH TICKET
@@ -121,6 +167,7 @@ const TicketDetailModal: React.FC<TicketDetailModalProps> = ({
 
   useEffect(() => {
     fetchTicketById(ticketId);
+    dispatch(fetchTicketHistory(ticketId));
   }, [ticketId]);
 
   // ==========================
@@ -128,8 +175,19 @@ const TicketDetailModal: React.FC<TicketDetailModalProps> = ({
   // ==========================
 
   useEffect(() => {
-    dispatch(fetchComments(ticketId));
-  }, [dispatch, ticketId]);
+
+  dispatch(
+    fetchComments({
+      ticketId,
+      commentType,
+    })
+  );
+
+}, [
+  dispatch,
+  ticketId,
+  commentType,
+]);
 
   // ==========================
   // FETCH USERS
@@ -149,7 +207,6 @@ const TicketDetailModal: React.FC<TicketDetailModalProps> = ({
   // ==========================
 
   useEffect(() => {
-
     if (!selectedTicket) {
       return;
     }
@@ -157,7 +214,6 @@ const TicketDetailModal: React.FC<TicketDetailModalProps> = ({
     setCurrentTicket(selectedTicket);
 
     setEditData({
-
       title: selectedTicket.title,
 
       description: selectedTicket.description,
@@ -171,8 +227,13 @@ const TicketDetailModal: React.FC<TicketDetailModalProps> = ({
       ticketType: selectedTicket.ticketType || "",
 
       soNumber: selectedTicket.soNumber || "",
-    });
 
+      due_date: selectedTicket.dueDate || undefined,
+
+      remarks: selectedTicket.remarks || "",
+
+      invoice: selectedTicket.invoice || "",
+    });
   }, [selectedTicket]);
 
   // ==========================
@@ -181,6 +242,13 @@ const TicketDetailModal: React.FC<TicketDetailModalProps> = ({
 
   const handleSave = async () => {
     if (!currentTicket) return;
+
+    if (editData.status === "Closed" && !editData.remarks?.trim()) {
+      setResolutionError("Resolution is required when closing a ticket.");
+      return;
+    }
+
+    setResolutionError("");
 
     try {
       await updateTicket(currentTicket.ticketId, editData);
@@ -217,7 +285,14 @@ const TicketDetailModal: React.FC<TicketDetailModalProps> = ({
       ticketType: currentTicket.ticketType || "",
 
       soNumber: currentTicket.soNumber || "",
+
+      due_date: currentTicket.due_date || undefined,
+
+      remarks: currentTicket.remarks || "",
+
+      invoice: currentTicket.invoice || "",
     });
+    setResolutionError("");
     setIsEditing(false);
   };
 
@@ -225,70 +300,76 @@ const TicketDetailModal: React.FC<TicketDetailModalProps> = ({
   // ADD COMMENT
   // ==========================
 
-  const handleAddComment = async (
-    content: string,
-    files?: File[],
-    audioFile?: File | null
-  ) => {
+ const handleAddComment = async (
+  content: string,
+  files?: File[],
+  audioFile?: File | null,
+) => {
 
-    try {
+  try {
 
-      const payload:
-        CreateCommentRequest = {
+    const payload: CreateCommentRequest = {
+
+      ticketId,
+
+      message: content,
+
+      userName: currentUser?.name || "Anonymous User",
+
+      commentType,
+
+    };
+
+    // =========================
+    // CREATE COMMENT
+    // =========================
+
+    const result = await dispatch(
+
+      createComment({
 
         ticketId,
 
-        message: content,
+        data: payload,
 
-        userName:
-          currentUser?.name ||
-          "Anonymous User",
-      };
+        files,
 
-      // =========================
-      // CREATE COMMENT
-      // =========================
+        audioFile,
 
-      const result =
-        await dispatch(
+      }),
 
-          createComment({
+    );
 
-            ticketId,
+    // =========================
+    // REFRESH COMMENTS
+    // =========================
 
-            data: payload,
+    if (createComment.fulfilled.match(result)) {
 
-            files,
+      await dispatch(
 
-            audioFile,
-          }),
-        );
+        fetchComments({
 
-      // =========================
-      // REFRESH COMMENTS
-      // =========================
+          ticketId,
 
-      if (
-        createComment.fulfilled.match(
-          result
-        )
-      ) {
+          commentType,
 
-        await dispatch(
-          fetchComments(ticketId)
-        );
-      }
+        }),
 
-    } catch (err) {
-
-      console.error(
-        "Failed to add comment",
-        err
       );
+
     }
-  };
 
+  } catch (err) {
 
+    console.error(
+      "Failed to add comment",
+      err,
+    );
+
+  }
+
+};
 
   // ==========================
   // DELETE COMMENT
@@ -307,6 +388,35 @@ const TicketDetailModal: React.FC<TicketDetailModalProps> = ({
     }
   };
 
+  const isImage = (type?: string) => type?.startsWith("image/");
+
+  const isPdf = (type?: string) => type === "application/pdf";
+
+  const isExcel = (type?: string) =>
+    type ===
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" ||
+    type === "application/vnd.ms-excel";
+
+  const isWord = (type?: string) =>
+    type ===
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ||
+    type === "application/msword";
+
+  const downloadAttachment = (attachment: Attachment) => {
+    const fileSrc = `data:${attachment.fileType};base64,${attachment.base64Data}`;
+
+    const link = document.createElement("a");
+
+    link.href = fileSrc;
+
+    link.download = attachment.fileName || "attachment";
+
+    document.body.appendChild(link);
+
+    link.click();
+
+    document.body.removeChild(link);
+  };
   // ==========================
   // ASSIGNEE NAME
   // ==========================
@@ -383,6 +493,23 @@ const TicketDetailModal: React.FC<TicketDetailModalProps> = ({
     );
   }
 
+  const statusOptions: { value: TicketStatus; label: string }[] =
+    currentTicket.ticketType === "Requirement"
+      ? [
+          { value: "Open", label: "Open" },
+          { value: "InProgress", label: "In Progress" },
+          { value: "OnHold", label: "On Hold" },
+          { value: "Invoice", label: "Invoice" },
+        ]
+      : [
+          { value: "Open", label: "Open" },
+          { value: "InProgress", label: "In Progress" },
+          { value: "OnHold", label: "On Hold" },
+        ];
+
+  if (canCloseTicket) {
+    statusOptions.push({ value: "Closed", label: "Closed" });
+  }
   // ==========================
   // MAIN
   // ==========================
@@ -400,9 +527,8 @@ const TicketDetailModal: React.FC<TicketDetailModalProps> = ({
         p-2
         sm:p-4
       "
-      onClick={onClose}
     >
-      <div                                                                                                                                     
+      <div
         className="
           bg-white
           rounded-none
@@ -419,7 +545,6 @@ const TicketDetailModal: React.FC<TicketDetailModalProps> = ({
           overflow-hidden
           min-h-0
         "
-        onClick={(e) => e.stopPropagation()}
       >
         {/* HEADER */}
 
@@ -587,32 +712,136 @@ const TicketDetailModal: React.FC<TicketDetailModalProps> = ({
               </label>
 
               {isEditing ? (
-                <select
-                  value={editData.status}
-                  onChange={(e) =>
-                    setEditData((prev) => ({
-                      ...prev,
-                      status: e.target.value as TicketStatus,
-                    }))
-                  }
-                  className="
-                      w-full
-                      border
-                      rounded-lg
-                      px-3
-                      py-2
-                    "
-                >
-                  <option value="Open">Open</option>
+                <>
+                  <select
+                    value={editData.status ?? ""}
+                    onChange={(e) =>
+                      setEditData((prev) => ({
+                        ...prev,
+                        status: e.target.value as TicketStatus,
+                      }))
+                    }
+                    className="
+        w-full
+        border
+        rounded-lg
+        px-3
+        py-2
+        bg-white
+        focus:outline-none
+        focus:ring-2
+        focus:ring-blue-500
+        focus:border-blue-500
+      "
+                  >
+                    {statusOptions.map((status) => (
+                      <option key={status.value} value={status.value}>
+                        {status.label}
+                      </option>
+                    ))}
+                  </select>
 
-                  <option value="InProgress">In Progress</option>
+                  {currentTicket.ticketType === "Requirement" &&
+                    editData.status === "Invoice" && (
+                      <div className="mt-4">
+                        <label
+                          className="
+          text-sm
+          font-medium
+          text-gray-700
+          mb-2
+          block
+        "
+                        >
+                          Invoice Number
+                        </label>
 
-                  <option value="OnHold">On Hold</option>
+                        <input
+                          type="text"
+                          value={editData.invoice || ""}
+                          onChange={(e) =>
+                            setEditData((prev) => ({
+                              ...prev,
+                              invoice: e.target.value,
+                            }))
+                          }
+                          className="
+          w-full
+          border
+          rounded-lg
+          px-3
+          py-2
+          focus:outline-none
+          focus:ring-2
+          focus:ring-blue-500
+          focus:border-blue-500
+        "
+                          placeholder="Enter Invoice Number"
+                        />
+                      </div>
+                    )}
 
-                  <option value="Closed">Closed</option>
-                </select>
+                  {editData.status === "Closed" && (
+                    <div className="mt-4">
+                      <label
+                        className="
+      text-sm
+      font-medium
+      text-gray-700
+      mb-2
+      block
+    "
+                      >
+                        Resolution
+                      </label>
+
+                      <textarea
+                        value={editData.remarks || ""}
+                        onChange={(e) =>
+                          setEditData((prev) => ({
+                            ...prev,
+                            remarks: e.target.value,
+                          }))
+                        }
+                        rows={5}
+                        className="
+      w-full
+      border
+      rounded-lg
+      px-3
+      py-2
+      resize-y
+      focus:outline-none
+      focus:ring-2
+      focus:ring-blue-500
+      focus:border-blue-500
+    "
+                      />
+
+                      {resolutionError && (
+                        <p className="text-sm text-red-600 mt-2">
+                          {resolutionError}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </>
               ) : (
-                <StatusBadge status={currentTicket.status} />
+                <>
+                  <StatusBadge status={currentTicket.status} />
+                  {currentTicket.status === "Closed" &&
+                    currentTicket.remarks && (
+                      <div className="mt-4">
+                        <label className="text-sm font-medium text-gray-700 mb-2 block">
+                          Resolution
+                        </label>
+
+                       
+                          {currentTicket.remarks}
+                        
+                      </div>
+                    )}
+                </>
               )}
             </div>
 
@@ -682,21 +911,17 @@ const TicketDetailModal: React.FC<TicketDetailModalProps> = ({
               </label>
 
               {isEditing ? (
-
                 <select
                   value={editData.ticketType || ""}
                   onChange={(e) =>
                     setEditData((prev) => ({
-
                       ...prev,
 
                       ticketType: e.target.value,
 
                       // Clear SO Number when not Requirement
                       soNumber:
-                        e.target.value === "Requirement"
-                          ? prev.soNumber
-                          : "",
+                        e.target.value === "Requirement" ? prev.soNumber : "",
                     }))
                   }
                   className="
@@ -713,9 +938,7 @@ const TicketDetailModal: React.FC<TicketDetailModalProps> = ({
 
                   <option value="Bug">RepeatTicket</option>
                 </select>
-
               ) : (
-
                 <div
                   className="
                      text-sm
@@ -724,20 +947,14 @@ const TicketDetailModal: React.FC<TicketDetailModalProps> = ({
                 >
                   {currentTicket.ticketType}
                 </div>
-
               )}
             </div>
 
-            {
-              isSuperAdmin &&
-              (
-                isEditing
-                  ? editData.ticketType === "Requirement"
-                  : currentTicket.ticketType === "Requirement"
-              ) && (
-
+            {isSuperAdmin &&
+              (isEditing
+                ? editData.ticketType === "Requirement"
+                : currentTicket.ticketType === "Requirement") && (
                 <div>
-
                   <label
                     className="
           text-sm
@@ -751,23 +968,16 @@ const TicketDetailModal: React.FC<TicketDetailModalProps> = ({
                   </label>
 
                   {isEditing ? (
-
                     <input
                       type="text"
-
-                      value={
-                        editData.soNumber || ""
-                      }
-
+                      value={editData.soNumber || ""}
                       onChange={(e) =>
                         setEditData((prev) => ({
                           ...prev,
                           soNumber: e.target.value,
                         }))
                       }
-
                       placeholder="Enter SO Number"
-
                       className="
             w-full
             border
@@ -776,26 +986,18 @@ const TicketDetailModal: React.FC<TicketDetailModalProps> = ({
             py-2
           "
                     />
-
                   ) : (
-
                     <div
                       className="
             text-sm
             font-medium
           "
                     >
-                      {
-                        currentTicket.soNumber ||
-                        "N/A"
-                      }
+                      {currentTicket.soNumber || "N/A"}
                     </div>
-
                   )}
-
                 </div>
-              )
-            }
+              )}
 
             {/* ASSIGNEE */}
 
@@ -861,6 +1063,102 @@ const TicketDetailModal: React.FC<TicketDetailModalProps> = ({
 
               <div>{new Date(currentTicket.createdAt).toLocaleString()}</div>
             </div>
+
+            <div>
+              <label
+                className="
+      text-sm
+      font-medium
+      text-gray-700
+      mb-2
+      block
+    "
+              >
+                Due Date
+              </label>
+
+              {isEditing ? (
+                <input
+                  type="date"
+                  id="dueDate"
+                  name="dueDate"
+                  value={editData.due_date || ""}
+                  onChange={(e) =>
+                    setEditData((prev) => ({
+                      ...prev,
+                      due_date: e.target.value,
+                    }))
+                  }
+                  className="
+        w-full
+        border
+        rounded-lg
+        px-3
+        py-2
+      "
+                />
+              ) : (
+                <div>
+                  {currentTicket.dueDate
+                    ? new Date(currentTicket.dueDate).toLocaleString()
+                    : "No due date"}
+                </div>
+              )}
+            </div>
+
+            {/* CREATOR COMPANY */}
+
+            <div>
+              <label
+                className="
+                  text-sm
+                  font-medium
+                  text-gray-700
+                  mb-2
+                  block
+                "
+              >
+                Company
+              </label>
+
+              <div>{currentTicket.companyName || "N/A"}</div>
+            </div>
+
+            {/* CREATED BY */}
+
+            <div>
+              <label
+                className="
+                  text-sm
+                  font-medium
+                  text-gray-700
+                  mb-2
+                  block
+                "
+              >
+                Created By
+              </label>
+
+              <div>{currentTicket.createdByName || "Unknown"}</div>
+            </div>
+
+            {/* CREATED BY EMAIL */}
+
+            <div>
+              <label
+                className="
+                  text-sm
+                  font-medium
+                  text-gray-700
+                  mb-2
+                  block
+                "
+              >
+                Creator Email
+              </label>
+
+              <div>{currentTicket.createdByEmail || "N/A"}</div>
+            </div>
           </div>
 
           {/* ATTACHMENTS */}
@@ -872,7 +1170,6 @@ const TicketDetailModal: React.FC<TicketDetailModalProps> = ({
     pt-6
   "
           >
-
             <h3
               className="
       text-lg
@@ -883,24 +1180,19 @@ const TicketDetailModal: React.FC<TicketDetailModalProps> = ({
               Attachments
             </h3>
 
-            {
-              !currentTicket.attachments ||
-                currentTicket.attachments.length === 0
-                ? (
-
-                  <div
-                    className="
+            {!currentTicket.attachments ||
+            currentTicket.attachments.length === 0 ? (
+              <div
+                className="
             text-sm
             text-gray-500
           "
-                  >
-                    No attachments available
-                  </div>
-
-                ) : (
-
-                  <div
-                    className="
+              >
+                No attachments available
+              </div>
+            ) : (
+              <div
+                className="
             grid
             grid-cols-1
             sm:grid-cols-2
@@ -908,30 +1200,28 @@ const TicketDetailModal: React.FC<TicketDetailModalProps> = ({
             lg:grid-cols-4
             gap-4
           "
-                  >
+              >
+                {currentTicket.attachments.map((attachment: Attachment) => {
+                  // Determine image source - prefer base64 over URL
+                  let imageSrc = "";
+                  let fileName = "attachment";
 
-                    {
-                      currentTicket.attachments.map(
-                        (attachment: Attachment) => {
-                          // Determine image source - prefer base64 over URL
-                          let imageSrc = '';
-                          let fileName = 'attachment';
+                  if (attachment.base64Data) {
+                    // Convert base64 to data URL
+                    imageSrc = `data:${attachment.fileType || "image/jpeg"};base64,${attachment.base64Data}`;
+                    fileName = attachment.fileName || "attachment";
+                  } else if (
+                    attachment.url &&
+                    typeof attachment.url === "string"
+                  ) {
+                    imageSrc = attachment.url;
+                    fileName = attachment.url.split("/").pop() || "attachment";
+                  }
 
-                          if (attachment.base64Data) {
-                            // Convert base64 to data URL
-                            imageSrc = `data:${attachment.fileType || 'image/jpeg'};base64,${attachment.base64Data}`;
-                            fileName = attachment.fileName || 'attachment';
-                          } else if (attachment.url && typeof attachment.url === 'string') {
-                            imageSrc = attachment.url;
-                            fileName = attachment.url.split("/").pop() || 'attachment';
-                          }
-
-                          return (
-                            <div
-                              key={
-                                attachment.attachmentId
-                              }
-                              className="
+                  return (
+                    <div
+                      key={attachment.attachmentId}
+                      className="
                     border
                     rounded-xl
                     overflow-hidden
@@ -940,86 +1230,119 @@ const TicketDetailModal: React.FC<TicketDetailModalProps> = ({
                     bg-white
                     block
                   "
-                            ><img
-                                src={imageSrc}
-                                alt="attachment"
-                                crossOrigin="anonymous"
-                                loading="lazy"
-                                decoding="async"
-                                onClick={() =>
-                                  setPreviewImage(imageSrc)
-                                }
-                                className="
+                    >
+                      <div
+                        className="
     w-full
     h-32
-    object-cover
     bg-gray-100
-    cursor-pointer
-    hover:scale-105
-    transition-transform
+    flex
+    items-center
+    justify-center
   "
-                                onError={(e) => {
-                                  const img =
-                                    e.target as HTMLImageElement;
+                      >
+                        {isImage(attachment.fileType) ? (
+                          <img
+                            src={imageSrc}
+                            alt={fileName}
+                            loading="lazy"
+                            decoding="async"
+                            className="
+            w-full
+            h-full
+            object-cover
+            cursor-pointer
+            hover:scale-105
+            transition-transform
+          "
+                            onClick={() => setPreviewImage(imageSrc)}
+                          />
+                        ) : isPdf(attachment.fileType) ? (
+                          <div
+                            onClick={() => window.open(imageSrc, "_blank")}
+                            className="
+            flex
+            flex-col
+            items-center
+            justify-center
+            cursor-pointer
+            hover:scale-105
+            transition-transform
+          "
+                          >
+                            <div className="text-6xl">📕</div>
 
-                                  img.style.display = 'none';
+                            <div className="text-xs mt-2">PDF</div>
+                          </div>
+                        ) : isExcel(attachment.fileType) ? (
+                          <div
+                            onClick={() => downloadAttachment(attachment)}
+                            className="
+            flex
+            flex-col
+            items-center
+            justify-center
+            cursor-pointer
+            hover:scale-105
+            transition-transform
+          "
+                          >
+                            <div className="text-6xl">📗</div>
 
-                                  const parent =
-                                    img.parentElement;
+                            <div className="text-xs mt-2">Excel</div>
+                          </div>
+                        ) : isWord(attachment.fileType) ? (
+                          <div
+                            onClick={() => downloadAttachment(attachment)}
+                            className="
+            flex
+            flex-col
+            items-center
+            justify-center
+            cursor-pointer
+            hover:scale-105
+            transition-transform
+          "
+                          >
+                            <div className="text-6xl">📘</div>
 
-                                  if (parent) {
+                            <div className="text-xs mt-2">Word</div>
+                          </div>
+                        ) : (
+                          <div
+                            onClick={() => downloadAttachment(attachment)}
+                            className="
+            flex
+            flex-col
+            items-center
+            justify-center
+            cursor-pointer
+            hover:scale-105
+            transition-transform
+          "
+                          >
+                            <div className="text-6xl">📄</div>
 
-                                    const errorDiv =
-                                      document.createElement(
-                                        'div'
-                                      );
+                            <div className="text-xs mt-2">Download</div>
+                          </div>
+                        )}
+                      </div>
 
-                                    errorDiv.className =
-                                      `
-        w-full
-        h-32
-        bg-gray-100
-        flex
-        items-center
-        justify-center
-        text-gray-400
-        text-xs
-        text-center
-        p-2
-      `;
-
-                                    errorDiv.textContent =
-                                      'Failed to load image';
-
-                                    parent.insertBefore(
-                                      errorDiv,
-                                      img.nextSibling
-                                    );
-                                  }
-                                }}
-                              />
-
-                              <div
-                                className="
+                      <div
+                        className="
                       p-2
                       text-xs
                       text-gray-600
                       truncate
                     "
-                              >
-                                {fileName}
-                              </div>
-
-                            </div>
-                          );
-                        }
-                      )
-                    }
-
-                  </div>
-                )
-            }
-
+                      >
+                        {fileName}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           {/* BUTTONS */}
@@ -1091,70 +1414,128 @@ const TicketDetailModal: React.FC<TicketDetailModalProps> = ({
               </>
             )}
           </div>
+          <TicketTimeline history={ticketHistory} />
 
           {/* COMMENTS */}
 
-          <div
-            className="
-              border-t
-              pt-5
-            "
-          >
-            <h3
-              className="
-                text-lg
-                font-semibold
-                mb-4
-              "
-            >
-              Comments ({Array.isArray(comments) ? comments.length : 0})
-            </h3>
+         <div
+  className="
+    border-t
+    pt-5
+  "
+>
 
-            {/* INPUT */}
+  {/* ===========================
+      HEADER
+  =========================== */}
 
-            <div className="mb-6">
-              <CommentInput
-                onSubmit={handleAddComment}
-                loading={commentLoading}
-                placeholder="Add a comment..."
-              />
-            </div>
+  <h3
+    className="
+      text-lg
+      font-semibold
+      mb-4
+    "
+  >
+    Comments ({Array.isArray(comments) ? comments.length : 0})
+  </h3>
 
-            {/* COMMENTS LIST */}
+  {/* ===========================
+      TOGGLE
+      ONLY FOR BUSON USERS
+  =========================== */}
 
-            <div
-              className="
-                space-y-4
-              "
-            >
-              {!Array.isArray(comments) || comments.length === 0 ? (
-                <div
-                  className="
-                      text-center
-                      text-gray-500
-                      py-8
-                    "
-                >
-                  No comments yet
-                </div>
-              ) : (
-                comments.map((comment) => (
-                  <CommentItem
-                    key={comment.commentId}
-                    comment={comment}
-                    onDelete={handleDeleteComment}
-                  />
-                ))
-              )}
-            </div>
-          </div>
+  {isInternalUser && (
+
+    <div className="flex gap-3 mb-5">
+
+      <button
+        type="button"
+        onClick={() => setCommentType("Client")}
+        className={`px-4 py-2 rounded-lg transition ${
+          commentType === "Client"
+            ? "bg-indigo-600 text-white"
+            : "bg-gray-200 text-gray-700"
+        }`}
+      >
+        Client Discussion
+      </button>
+
+      <button
+        type="button"
+        onClick={() => setCommentType("Internal")}
+        className={`px-4 py-2 rounded-lg transition ${
+          commentType === "Internal"
+            ? "bg-indigo-600 text-white"
+            : "bg-gray-200 text-gray-700"
+        }`}
+      >
+        Internal Notes
+      </button>
+
+    </div>
+
+  )}
+
+  {/* ===========================
+      INPUT
+  =========================== */}
+
+  <div className="mb-6">
+
+    <CommentInput
+      onSubmit={handleAddComment}
+      loading={commentLoading}
+      commentType={commentType}
+      placeholder={
+        commentType === "Client"
+          ? "Add a comment..."
+          : "Add an internal note..."
+      }
+    />
+
+  </div>
+
+  {/* ===========================
+      COMMENTS
+  =========================== */}
+
+  <div className="space-y-4">
+
+    {!Array.isArray(comments) || comments.length === 0 ? (
+
+      <div
+        className="
+          text-center
+          text-gray-500
+          py-8
+        "
+      >
+        No comments yet
+      </div>
+
+    ) : (
+
+      comments.map((comment) => (
+
+        <CommentItem
+          key={comment.commentId}
+          comment={comment}
+          onDelete={handleDeleteComment}
+        />
+
+      ))
+
+    )}
+
+  </div>
+
+</div>
         </div>
       </div>
 
-      {
-        previewImage && (
-          <div
-            className="
+      {previewImage && (
+        <div
+          className="
     fixed
     inset-0
     z-[999]
@@ -1164,22 +1545,19 @@ const TicketDetailModal: React.FC<TicketDetailModalProps> = ({
     justify-center
     p-4
   "
-            onClick={(e) => {
+          onClick={(e) => {
+            e.stopPropagation();
 
+            setPreviewImage(null);
+          }}
+        >
+          <button
+            onClick={(e) => {
               e.stopPropagation();
 
               setPreviewImage(null);
             }}
-          >
-
-            <button
-              onClick={(e) => {
-
-                e.stopPropagation();
-
-                setPreviewImage(null);
-              }}
-              className="
+            className="
           absolute
           top-4
           right-4
@@ -1187,29 +1565,24 @@ const TicketDetailModal: React.FC<TicketDetailModalProps> = ({
           text-4xl
           z-50
         "
-            >
-              ×
-            </button>
+          >
+            ×
+          </button>
 
-            <img
-              src={previewImage}
-              alt="preview"
-
-              onClick={(e) =>
-                e.stopPropagation()
-              }
-              className="
+          <img
+            src={previewImage}
+            alt="preview"
+            onClick={(e) => e.stopPropagation()}
+            className="
           max-w-full
           max-h-full
           object-contain
           rounded-xl
           shadow-2xl
         "
-            />
-
-          </div>
-        )
-      }
+          />
+        </div>
+      )}
     </div>
   );
 };

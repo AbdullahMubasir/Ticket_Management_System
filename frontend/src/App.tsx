@@ -43,6 +43,7 @@ import Reports
   from './pages/Reports/Reports';
 
 import './App.css';
+import FAQ from './pages/Faq/Faq';
 
 function App() {
 
@@ -228,6 +229,11 @@ function App() {
           <Route
             path="reports"
             element={<Reports />}
+          />
+
+          <Route
+            path="faq"
+            element={<FAQ/>}
           />
 
         </Route>

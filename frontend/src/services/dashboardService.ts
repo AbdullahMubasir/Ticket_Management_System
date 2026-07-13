@@ -11,6 +11,10 @@ export interface SLAMetrics {
   noDueDateCount: number;
 
   overdueCount: number;
+
+  closedFrontlineCount: number;
+
+  closedOtherCount: number;
 }
 
 interface ApiResponse<T> {

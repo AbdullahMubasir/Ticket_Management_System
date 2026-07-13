@@ -308,6 +308,20 @@ const Navbar: React.FC = () => {
                 >
                   Reports
                 </Link>
+                <Link
+                  to="/faq"
+                  className="
+                    text-gray-600
+                    hover:text-indigo-600
+                    font-medium
+                    text-sm
+                    transition-colors
+                    duration-200
+                    whitespace-nowrap
+                  "
+                >
+                  FAQ
+                </Link>
 
               </div>
 
@@ -448,6 +462,30 @@ const Navbar: React.FC = () => {
   "
                     >
                       Reports
+                    </Link>
+
+                    <Link
+                      to="/faq"
+                      onClick={() => {
+
+                        setMobileNavTitle(
+                          "FAQ"
+                        );
+
+                        setIsMobileNavOpen(
+                          false
+                        );
+                      }}
+                      className="
+    block
+    px-4
+    py-2
+    text-sm
+    text-gray-700
+    hover:bg-gray-50
+  "
+                    >
+                      FAQ
                     </Link>
 
                   </div>
