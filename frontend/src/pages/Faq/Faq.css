@@ -387,6 +387,25 @@
 
 }
 
+.reports-table {
+
+    width: 100%;
+
+    border-collapse: collapse;
+
+    table-layout: fixed;
+}
+
+.reports-table th,
+.reports-table td {
+
+    word-break: break-word;
+
+    vertical-align: top;
+
+    line-height: 1.6;
+}
+
 /* =====================================================
    Responsive — same breakpoints/values as Reports.css
    ===================================================== */

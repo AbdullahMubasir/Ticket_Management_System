@@ -38,6 +38,7 @@ export const useTicket = () => {
       fromDate?: string;
       toDate?: string;
       sortBy?: string;
+      dueFilter?: string;
 
       sortOrder?: "ASC" | "DESC";
     }) => {

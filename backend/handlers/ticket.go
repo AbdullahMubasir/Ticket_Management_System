@@ -269,6 +269,11 @@ func (h *TicketHandler) GetTickets(c *gin.Context) {
 			"DESC",
 		)
 
+	dueFilter := c.DefaultQuery(
+		"dueFilter",
+		"All",
+	)
+
 	// =====================================
 	// GET TICKETS
 	// =====================================
@@ -289,6 +294,7 @@ func (h *TicketHandler) GetTickets(c *gin.Context) {
 			assignedTo,
 			fromDate,
 			toDate,
+			dueFilter,
 			sortBy,
 			sortOrder,
 			userID,
@@ -482,6 +488,11 @@ func (h *TicketHandler) ExportTickets(c *gin.Context) {
 	toDate :=
 		c.Query("toDate")
 
+	dueFilter := c.DefaultQuery(
+		"dueFilter",
+		"All",
+	)
+
 	// =====================================
 	// TICKET ID FILTER
 	// =====================================
@@ -530,6 +541,7 @@ func (h *TicketHandler) ExportTickets(c *gin.Context) {
 			assignedTo,
 			fromDate,
 			toDate,
+			dueFilter,
 			sortBy,
 			sortOrder,
 			userID,

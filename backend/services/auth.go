@@ -536,6 +536,7 @@ func (s *AuthService) ForgotPassword(
 
 	resetURL := fmt.Sprintf(
 		"http://164.52.217.188:8082/reset-password?token=%s",
+		// "http://103.89.45.10/reset-password?token=%s",
 		resetToken,
 	)
 

@@ -47,6 +47,7 @@ const Reports: React.FC = () => {
     search: string;
     fromDate: string;
     toDate: string;
+    dueFilter: string;
     sortOrder: "ASC" | "DESC";
   }
 
@@ -62,6 +63,7 @@ const Reports: React.FC = () => {
     search: "",
     fromDate: "",
     toDate: "",
+    dueFilter: "All",
     sortOrder: "DESC",
   });
 
@@ -112,6 +114,7 @@ const Reports: React.FC = () => {
 
       sortBy: "ticket_id",
       sortOrder: filters.sortOrder,
+      dueFilter: filters.dueFilter || undefined,
     });
   };
 
@@ -131,6 +134,7 @@ const Reports: React.FC = () => {
     debouncedTicketId,
     filters.fromDate,
     filters.toDate,
+    filters.dueFilter,
   ]);
 
   useEffect(() => {
@@ -259,6 +263,7 @@ const Reports: React.FC = () => {
         sortBy: "ticket_id",
 
         sortOrder: filters.sortOrder,
+        dueFilter: filters.dueFilter || undefined,
       });
 
       // =====================================
@@ -465,22 +470,22 @@ const Reports: React.FC = () => {
           />
         </div>
         <div className="filter-group">
-  <select
-    className="ticket-type-select"
-    value={filters.ticketType}
-    onChange={(e) =>
-      setFilters((prev) => ({
-        ...prev,
-        ticketType: e.target.value,
-      }))
-    }
-  >
-    <option value="">All Ticket Types</option>
-    <option value="Support">Support</option>
-    <option value="Project">Project</option>
-    <option value="Requirement">Requirement</option>
-  </select>
-</div>
+          <select
+            className="ticket-type-select"
+            value={filters.ticketType}
+            onChange={(e) =>
+              setFilters((prev) => ({
+                ...prev,
+                ticketType: e.target.value,
+              }))
+            }
+          >
+            <option value="">All Ticket Types</option>
+            <option value="Support">Support</option>
+            <option value="Project">Project</option>
+            <option value="Requirement">Requirement</option>
+          </select>
+        </div>
 
         <div className="filter-group">
           <label htmlFor="fromDate">From Date</label>
@@ -508,6 +513,29 @@ const Reports: React.FC = () => {
           />
         </div>
 
+        <div className="filter-group">
+
+        <select
+          value={filters.dueFilter}
+          onChange={(e) =>
+            setFilters((prev) => ({
+              ...prev,
+
+              dueFilter: e.target.value,
+            }))
+          }
+           className="ticket-type-select"
+        >
+          <option value="All">All</option>
+
+          <option value="Overdue">Overdue</option>
+
+          <option value="DueToday">Due Today</option>
+
+          <option value="Upcoming">Upcoming</option>
+        </select>
+        </div>
+
         <button
           onClick={() => {
             setFilters({
@@ -522,6 +550,7 @@ const Reports: React.FC = () => {
               search: "",
               fromDate: "",
               toDate: "",
+              dueFilter: "All",
               sortOrder: "DESC",
             });
             setLocalPagination((prev) => ({ ...prev, page: 1 }));

@@ -16,6 +16,7 @@ import Table, { type TableColumn } from "../../components/common/Table/Table";
 import type { Ticket } from "../../types/ticket";
 import type { UpdateUserRequest } from "../../types/user";
 import { dashboardService } from "@/services/dashboardService";
+import { useNotification } from "../../hooks/useNotification";
 
 const Dashboard: React.FC = () => {
   const { loading } = useAuth();
@@ -81,6 +82,9 @@ const Dashboard: React.FC = () => {
 
   const [selectedUser, setSelectedUser] = useState<any>(null);
 
+  const [showNotifications, setShowNotifications] =
+  useState(false);
+
   const canEditSelectedUser =
     isSuperAdmin || selectedUser?.userId === user?.userId;
 
@@ -97,6 +101,24 @@ const Dashboard: React.FC = () => {
     designation: "",
     reportTo: null,
   });
+
+  const {
+  notifications,
+  unreadCount,
+  fetchNotifications,
+  markNotificationRead,
+} = useNotification();
+
+const isBusonUser =
+  user?.companyName === "Buson";
+
+  useEffect(() => {
+
+  if (!isBusonUser) return;
+
+  fetchNotifications();
+
+}, [isBusonUser]);
 
   const handleUserClick = async (userId: number) => {
     const result = await dispatch(fetchUserById(userId));
@@ -334,15 +356,243 @@ const Dashboard: React.FC = () => {
                 Overview of all tickets and team performance
               </p>
             </div>
-            <div className="flex items-center gap-3 sm:gap-4">
-              <span className="text-sm sm:text-sm text-gray-600">
-                Last updated:{" "}
-                {new Date().toLocaleTimeString("en-US", {
-                  hour: "2-digit",
-                  minute: "2-digit",
-                })}
-              </span>
-            </div>
+           <div className="flex items-center gap-4">
+
+  <span className="text-sm text-gray-600">
+    Last updated:{" "}
+    {new Date().toLocaleTimeString("en-US", {
+      hour: "2-digit",
+      minute: "2-digit",
+    })}
+  </span>
+
+  {isBusonUser && (
+
+    <div className="relative">
+
+      <button
+        type="button"
+        onClick={() =>
+          setShowNotifications(prev => !prev)
+        }
+        className="
+          relative
+          flex
+          items-center
+          justify-center
+          w-11
+          h-11
+          rounded-full
+          border
+          border-gray-200
+          bg-white
+          hover:bg-gray-100
+          transition-all
+        "
+      >
+
+        {/* Bell */}
+
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          className="w-6 h-6 text-gray-700"
+          fill="none"
+          viewBox="0 0 24 24"
+          stroke="currentColor"
+        >
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={2}
+            d="M15 17h5l-1.405-1.405A2.032
+            2.032 0 0118 14.158V11
+            a6.002 6.002 0 00-4-5.659V4
+            a2 2 0 10-4 0v1.341
+            C7.67 6.165 6 8.388 6 11v3.159
+            c0 .538-.214 1.055-.595
+            1.436L4 17h5m6 0v1a3
+            3 0 11-6 0v-1m6 0H9"
+          />
+        </svg>
+
+        {unreadCount > 0 && (
+
+          <span
+            className="
+              absolute
+              -top-1
+              -right-1
+              min-w-[20px]
+              h-5
+              px-1
+              rounded-full
+              bg-red-500
+              text-white
+              text-[11px]
+              font-semibold
+              flex
+              items-center
+              justify-center
+            "
+          >
+            {unreadCount}
+          </span>
+
+        )}
+
+      </button>
+
+      {showNotifications && (
+
+        <div
+          className="
+            absolute
+            right-0
+            mt-3
+            w-[380px]
+            bg-white
+            rounded-xl
+            shadow-2xl
+            border
+            border-gray-200
+            overflow-hidden
+            z-50
+          "
+        >
+
+          {/* Header */}
+
+          <div
+            className="
+              flex
+              justify-between
+              items-center
+              px-5
+              py-4
+              border-b
+            "
+          >
+
+            <h3 className="font-semibold text-gray-800">
+              Notifications
+            </h3>
+
+            <span className="text-sm text-indigo-600">
+              {unreadCount} New
+            </span>
+
+          </div>
+
+          {/* Body */}
+
+          <div className="max-h-[420px] overflow-y-auto">
+
+            {(notifications ?? []).length === 0 ? (
+
+              <div className="p-8 text-center text-gray-500">
+                No Notifications
+              </div>
+
+            ) : (
+
+              (notifications ?? []).map(notification => (
+
+                <div
+                  key={notification.notificationId}
+                  onClick={async () => {
+
+                    if (!notification.isRead) {
+
+                      await markNotificationRead(
+                        notification.notificationId
+                      );
+
+                    }
+
+                    navigate(
+                      `/tickets/${notification.ticketId}`
+                    );
+
+                  }}
+                  className={`
+                    cursor-pointer
+                    px-5
+                    py-4
+                    border-b
+                    hover:bg-gray-50
+                    transition
+
+                    ${
+                      !notification.isRead
+                        ? "bg-indigo-50"
+                        : ""
+                    }
+                  `}
+                >
+
+                  <div className="flex justify-between">
+
+                    <h4 className="font-semibold text-gray-800">
+
+                      {notification.title}
+
+                    </h4>
+
+                    {!notification.isRead && (
+
+                      <span
+                        className="
+                          w-2
+                          h-2
+                          rounded-full
+                          bg-indigo-600
+                          mt-2
+                        "
+                      />
+
+                    )}
+
+                  </div>
+
+                  <p
+                    className="
+                      mt-1
+                      text-sm
+                      text-gray-600
+                    "
+                  >
+                    {notification.message}
+                  </p>
+
+                  <p
+                    className="
+                      mt-2
+                      text-xs
+                      text-gray-400
+                    "
+                  >
+                    {new Date(
+                      notification.createdAt
+                    ).toLocaleString()}
+                  </p>
+
+                </div>
+
+              ))
+
+            )}
+
+          </div>
+
+        </div>
+
+      )}
+
+    </div>
+
+  )}
+
+</div>
           </div>
         </div>
       </div>

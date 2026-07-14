@@ -40,11 +40,15 @@ export const ticketService = {
     fromDate?: string;
 
     toDate?: string;
+    dueFilter?: string;
 
     sortBy?: string;
     sortOrder?: "ASC" | "DESC";
   }): Promise<TicketListResponse> {
-    const queryParams: Record<string, string | number | Array<string | number>> = {};
+    const queryParams: Record<
+      string,
+      string | number | Array<string | number>
+    > = {};
 
     const normalizeStringFilter = (value?: string | string[]) => {
       if (value === undefined) {
@@ -176,6 +180,14 @@ export const ticketService = {
     }
 
     // =====================================
+    // DUE FILTER
+    // =====================================
+
+    if (params?.dueFilter && params.dueFilter !== "All") {
+      queryParams.dueFilter = params.dueFilter;
+    }
+
+    // =====================================
     // API CALL
     // =====================================
 
@@ -184,15 +196,10 @@ export const ticketService = {
     return response;
   },
 
-
   async getTicketById(id: number): Promise<Ticket> {
     const response = await api.get<ApiResponse<Ticket>>(`/tickets/${id}`);
     return response.data;
   },
-
-
-  
-
 
   async createTicket(data: CreateTicketInput): Promise<Ticket> {
     // Transform the data to match backend expectations
@@ -224,16 +231,13 @@ export const ticketService = {
     await api.delete(`/tickets/${id}`);
   },
 
-  async getTicketHistory(
-  ticketId: number
-): Promise<TicketHistory[]> {
+  async getTicketHistory(ticketId: number): Promise<TicketHistory[]> {
+    const response = await api.get<ApiResponse<TicketHistory[]>>(
+      `/tickets/history/${ticketId}`,
+    );
 
-  const response = await api.get<ApiResponse<TicketHistory[]>>(
-  `/tickets/history/${ticketId}`
-);
-
-  return response.data;
-},
+    return response.data;
+  },
 
   async exportTickets(params?: {
     page?: number;
@@ -251,8 +255,12 @@ export const ticketService = {
     toDate?: string;
     sortBy?: string;
     sortOrder?: "ASC" | "DESC";
+    dueFilter?: string;
   }): Promise<Blob> {
-    const queryParams: Record<string, string | number | Array<string | number>> = {};
+    const queryParams: Record<
+      string,
+      string | number | Array<string | number>
+    > = {};
 
     const normalizeStringFilter = (value?: string | string[]) => {
       if (value === undefined) {

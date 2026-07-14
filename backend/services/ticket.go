@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"mime/multipart"
 	"os"
 	"path/filepath"
@@ -715,6 +716,7 @@ func (s *TicketService) GetTickets(
 	assignedTo []int,
 	fromDate string,
 	toDate string,
+	dueFilter string,
 	sortBy string,
 	sortOrder string,
 	userID int,
@@ -1106,6 +1108,41 @@ WHERE 1 = 1
 	}
 
 	// =========================================
+	// DUE FILTER
+	// =========================================
+
+	switch strings.ToLower(strings.TrimSpace(dueFilter)) {
+
+	case "overdue":
+
+		query += `
+		AND t.status <> 'Closed'
+		AND t.due_date IS NOT NULL
+		AND t.due_date < GETUTCDATE()
+	`
+
+	case "duetoday":
+
+		query += `
+		AND t.status <> 'Closed'
+		AND t.due_date IS NOT NULL
+		AND CAST(t.due_date AS DATE) = CAST(GETUTCDATE() AS DATE)
+	`
+
+	case "upcoming":
+
+		query += `
+		AND t.status <> 'Closed'
+		AND t.due_date IS NOT NULL
+		AND CAST(t.due_date AS DATE) > CAST(GETUTCDATE() AS DATE)
+	`
+
+	default:
+		// All (no filter)
+
+	}
+
+	// =========================================
 	// SEARCH FILTER
 	// =========================================
 
@@ -1329,6 +1366,13 @@ WHERE 1 = 1
 
 			ticket.Description =
 				&description.String
+		}
+
+		if remarks.Valid {
+
+			ticket.Remarks =
+				&remarks.String
+
 		}
 
 		if projectID.Valid {
@@ -1616,6 +1660,50 @@ WHERE 1 = 1
 		)
 
 		countIndex++
+	}
+
+	// =========================================
+	// DUE FILTER
+	// =========================================
+
+	switch strings.ToLower(strings.TrimSpace(dueFilter)) {
+
+	case "overdue":
+
+		countQuery += `
+		AND
+		t.status <> 'Closed'
+		AND
+		t.due_date IS NOT NULL
+		AND
+		t.due_date < GETUTCDATE()
+	`
+
+	case "duetoday":
+
+		countQuery += `
+		AND
+		t.status <> 'Closed'
+		AND
+		t.due_date IS NOT NULL
+		AND
+		CAST(t.due_date AS DATE) =
+		CAST(GETUTCDATE() AS DATE)
+	`
+
+	case "upcoming":
+
+		countQuery += `
+		AND
+		t.status <> 'Closed'
+		AND
+		t.due_date IS NOT NULL
+		AND
+		CAST(t.due_date AS DATE) > CAST(GETUTCDATE() AS DATE)
+	`
+
+	default:
+		// All -> no filter
 	}
 
 	if search != "" {
@@ -2013,6 +2101,46 @@ WHERE 1 = 1
 		)
 
 		statsIndex++
+	}
+
+	switch strings.ToLower(strings.TrimSpace(dueFilter)) {
+
+	case "overdue":
+
+		statsQuery += `
+        AND
+        t.status <> 'Closed'
+        AND
+        t.due_date IS NOT NULL
+        AND
+        t.due_date < GETUTCDATE()
+    `
+
+	case "duetoday":
+
+		statsQuery += `
+        AND
+        t.status <> 'Closed'
+        AND
+        t.due_date IS NOT NULL
+        AND
+        CAST(t.due_date AS DATE) =
+        CAST(GETUTCDATE() AS DATE)
+    `
+
+	case "upcoming":
+
+		statsQuery += `
+        AND
+        t.status <> 'Closed'
+        AND
+        t.due_date IS NOT NULL
+        AND
+        CAST(t.due_date AS DATE) > CAST(GETUTCDATE() AS DATE)
+    `
+
+	default:
+		// All
 	}
 
 	var stats models.TicketStats
@@ -2425,6 +2553,58 @@ func (s *TicketService) UpdateTicket(
 				"failed to update ticket: %w",
 				err,
 			)
+	}
+
+	notificationService := NewNotificationService()
+
+	// =====================================
+	// CREATE ASSIGNMENT NOTIFICATION
+	// =====================================
+
+	if assignedTo != nil {
+
+		assignmentChanged := false
+
+		if existing.AssignedTo == nil {
+
+			assignmentChanged = true
+
+		} else if *existing.AssignedTo != *assignedTo {
+
+			assignmentChanged = true
+
+		}
+
+		if assignmentChanged {
+
+			err := notificationService.CreateNotification(
+
+				db,
+
+				*assignedTo,
+
+				int64(ticketID),
+
+				"Ticket Assigned",
+
+				fmt.Sprintf(
+					"Ticket #%d (%s) has been assigned to you.",
+					ticketID,
+					title,
+				),
+
+				"ASSIGNED",
+			)
+
+			if err != nil {
+
+				log.Println(
+					"Failed to create notification:",
+					err,
+				)
+
+			}
+		}
 	}
 
 	if existing.Title != title {

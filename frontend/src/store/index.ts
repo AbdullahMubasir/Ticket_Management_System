@@ -6,6 +6,7 @@ import commentReducer from './slices/commentSlice';
 import { Middleware } from '@reduxjs/toolkit';
 import ticketHistoryReducer from "./slices/ticketHistorySlice";
 import faqReducer from "./slices/faqSlice";
+import notificationReducer from "./slices/notificationSlice";
 
 // Middleware to persist auth state to localStorage
 const authPersistenceMiddleware: Middleware = (store) => (next) => (action) => {
@@ -28,6 +29,7 @@ export const store = configureStore({
     comments: commentReducer,
     ticketHistory: ticketHistoryReducer,
     faqs: faqReducer,
+    notifications: notificationReducer
   },
   middleware: (getDefaultMiddleware) =>
     getDefaultMiddleware({

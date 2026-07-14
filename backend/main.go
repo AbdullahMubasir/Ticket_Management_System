@@ -359,6 +359,26 @@ func main() {
 		}
 	}
 
+	notificationHandler :=
+		handlers.NewNotificationHandler(
+			services.NewNotificationService(),
+		)
+
+	notificationRoutes :=
+		protected.Group("/notifications")
+
+	{
+		notificationRoutes.GET(
+			"",
+			notificationHandler.GetNotifications,
+		)
+
+		notificationRoutes.PUT(
+			"/:notificationID/read",
+			notificationHandler.MarkNotificationRead,
+		)
+	}
+
 	companyService :=
 		services.NewCompanyService()
 

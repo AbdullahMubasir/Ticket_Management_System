@@ -482,3 +482,23 @@ type FAQFilter struct {
 
 	Tag *string `form:"tag"`
 }
+
+type Notification struct {
+	NotificationID int `json:"notificationId"`
+
+	UserID int `json:"userId"`
+
+	TicketID int64 `json:"ticketId"`
+
+	Title string `json:"title"`
+
+	Message string `json:"message"`
+
+	NotificationType string `json:"notificationType"`
+
+	IsRead bool `json:"isRead"`
+
+	CreatedAt time.Time `json:"createdAt"`
+
+	ReadAt *time.Time `json:"readAt,omitempty"`
+}

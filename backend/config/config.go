@@ -54,6 +54,7 @@ func LoadConfig() *Config {
 				"http://164.52.217.188",
 				"http://164.52.217.188:8082",
 				"http://164.52.217.188:5173",
+				"http://103.89.45.10",
 				"*",
 			},
 			AllowedMethods: []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"},

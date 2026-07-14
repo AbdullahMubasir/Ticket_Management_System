@@ -1,6 +1,7 @@
 import axios from 'axios';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://164.52.217.188:8082/api';
+// const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://103.89.45.10/api';
 
 interface ForgotPasswordRequest {
   email: string;
